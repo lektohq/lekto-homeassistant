@@ -53,27 +53,29 @@ The Marketplace then offers new releases of the integration like those of any ot
 
 ### 1. Create an API token in Lekto
 
-In Lekto, go to **Settings › API-Tokens** and create a token with **Eigene Rechte** for Home
-Assistant alone. Lekto shows the token only once; copy it.
+In Lekto, go to **Settings › API tokens** (in German **Einstellungen › API-Tokens**) and create
+a token with **Own rights** (**Eigene Rechte**) for Home Assistant alone. Lekto shows the token
+only once; copy it. The tables name each right as Lekto's API does and as Lekto's interface
+shows it, the German label in brackets.
 
 Two rights are required; the integration refuses a token without them:
 
-| Right | Why |
-| --- | --- |
-| `documents:count` | the numbers of the inbox and of all documents |
-| `admin:count_all` | those numbers for the whole household, not only the admin's own documents |
+| Right | In Lekto | Why |
+| --- | --- | --- |
+| `documents:count` | **Documents › Count only** (**Dokumente › Nur zählen**) | the numbers of the inbox and of all documents |
+| `admin:count_all` | **Admin rights › Count every user's documents** (**Admin-Rechte › Dokumente aller Nutzer zählen**) | those numbers for the whole household, not only the admin's own documents |
 
 Every other right is optional. The integration reads the token's rights when it sets up and
 offers what they allow:
 
-| Optional right | What it opens |
-| --- | --- |
-| `system:read` | the diagnostic sensors and the update entity |
-| `documents:read` and `admin:documents_all` | the document event, instant updates of the numbers, the action that lists documents |
-| `master_data:read` | names of contacts, document types and tags in the event and the actions |
-| `spaces:read` (with `admin:documents_all`) | names of spaces in the event and the actions |
-| `documents:upload` | the action that uploads a file |
-| `system:read`, `system:write` and `admin:mailboxes` | the action that fetches the mailboxes |
+| Optional right | In Lekto | What it opens |
+| --- | --- | --- |
+| `system:read` | **System › Read** (**System › Lesen**) | the diagnostic sensors and the update entity |
+| `documents:read` and `admin:documents_all` | **Documents › Read** (**Dokumente › Lesen**) and **Admin rights › Reach every space** (**Admin-Rechte › Alle Spaces erreichen**) | the document event, instant updates of the numbers, the action that lists documents |
+| `master_data:read` | **Master data › Read** (**Stammdaten › Lesen**) | names of contacts, document types and tags in the event and the actions |
+| `spaces:read` (with `admin:documents_all`) | **Spaces › Read** (**Spaces › Lesen**), with **Admin rights › Reach every space** (**Admin-Rechte › Alle Spaces erreichen**) | names of spaces in the event and the actions |
+| `documents:upload` | **Documents › Upload** (**Dokumente › Hochladen**) | the action that uploads a file |
+| `system:read`, `system:write` and `admin:mailboxes` | **System › Read** and **Change** (**System › Lesen** and **Ändern**), and **Admin rights › List and fetch mailboxes** (**Admin-Rechte › Postfächer auflisten und abrufen**) | the action that fetches the mailboxes |
 
 ### 2. Add the integration
 

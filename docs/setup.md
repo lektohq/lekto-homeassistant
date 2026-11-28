@@ -3,26 +3,31 @@
 ## The API token
 
 Home Assistant uses an API token of a Lekto admin, made for it alone. In Lekto, go to
-**Settings › API-Tokens**, create a token with **Eigene Rechte** and tick at least:
+**Settings › API tokens** (in German **Einstellungen › API-Tokens**), create a token with
+**Own rights** (**Eigene Rechte**) and tick at least the two rights below. Lekto's interface
+names a right by its area and what it allows; the integration's messages name it as Lekto's API
+does. The tables give both, the German label in brackets.
 
-| Right | Why |
-| --- | --- |
-| `documents:count` | the numbers of the inbox and of all documents |
-| `admin:count_all` | those numbers for the whole household, not only the admin's own documents |
+| Right | In Lekto | Why |
+| --- | --- | --- |
+| `documents:count` | **Documents › Count only** (**Dokumente › Nur zählen**) | the numbers of the inbox and of all documents |
+| `admin:count_all` | **Admin rights › Count every user's documents** (**Admin-Rechte › Dokumente aller Nutzer zählen**) | those numbers for the whole household, not only the admin's own documents |
 
 The integration refuses a token without them. Every other right is optional: the integration
 reads the token's rights when it sets up and offers what they allow.
 
-| Optional right | What it opens |
-| --- | --- |
-| `system:read` | the diagnostic sensors (jobs, search index, classifier) and the [update entity](sensors.md#update) |
-| `documents:read` and `admin:documents_all` | Lekto's events: the document event, and the numbers updated as soon as something changes; `admin:documents_all` lets the token read every document of the household; and the action that lists documents |
-| `master_data:read` | the names of contacts, document types and tags: in the document event's fields, and the actions' filters and listed fields |
-| `spaces:read` (with `admin:documents_all`) | the names of spaces: in the document event's fields, the space of an upload, and the actions' filters and listed fields |
-| `documents:upload` | the action that uploads a file ([actions](actions.md)) |
-| `system:read`, `system:write` and `admin:mailboxes` | the action that fetches the mailboxes now |
+| Optional right | In Lekto | What it opens |
+| --- | --- | --- |
+| `system:read` | **System › Read** (**System › Lesen**) | the diagnostic sensors (jobs, search index, classifier) and the [update entity](sensors.md#update) |
+| `documents:read` and `admin:documents_all` | **Documents › Read** (**Dokumente › Lesen**) and **Admin rights › Reach every space** (**Admin-Rechte › Alle Spaces erreichen**) | Lekto's events: the document event, and the numbers updated as soon as something changes; `admin:documents_all` lets the token read every document of the household; and the action that lists documents |
+| `master_data:read` | **Master data › Read** (**Stammdaten › Lesen**) | the names of contacts, document types and tags: in the document event's fields, and the actions' filters and listed fields |
+| `spaces:read` (with `admin:documents_all`) | **Spaces › Read** (**Spaces › Lesen**), with **Admin rights › Reach every space** (**Admin-Rechte › Alle Spaces erreichen**) | the names of spaces: in the document event's fields, the space of an upload, and the actions' filters and listed fields |
+| `documents:upload` | **Documents › Upload** (**Dokumente › Hochladen**) | the action that uploads a file ([actions](actions.md)) |
+| `system:read`, `system:write` and `admin:mailboxes` | **System › Read** and **Change** (**System › Lesen** and **Ändern**), and **Admin rights › List and fetch mailboxes** (**Admin-Rechte › Postfächer auflisten und abrufen**) | the action that fetches the mailboxes now |
 
-`documents:read` includes `documents:count`. Lekto shows the token only once; copy it.
+`documents:read` includes `documents:count`. The admin rights count only while the token's user
+is an admin. Lekto shows the token only once; copy it. After a change of the token's rights in
+Lekto, reload the entry: the integration reads them when it sets up.
 [Lekto's documentation of API tokens](https://github.com/lektohq/lekto/blob/main/docs/api-tokens.md)
 suggests rights for Home Assistant; that list lacks `admin:documents_all`, which the events need.
 
