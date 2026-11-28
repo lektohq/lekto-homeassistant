@@ -102,6 +102,8 @@ show_missing = true
 [tool.typos.default.extend-words]
 # Home Assistant's name for its instance.
 hass = "hass"
+# A label of Lekto's German interface, which the documentation quotes.
+Alle = "Alle"
 
 [tool.typos.files]
 # The German translation is no English to check.
