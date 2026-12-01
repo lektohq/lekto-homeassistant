@@ -17,7 +17,7 @@ newer. The repository is decided in `.knowledge/decisions/2026-11-19-homeassista
 | `script/` | `setup` (once: dependencies, Git hooks), `bootstrap` (every start of the devcontainer: dependencies), `develop` (Home Assistant with the integration on port 8123) |
 | `.devcontainer/`, `Dockerfile.dev` | Devcontainer: Python 3.14, uv, gh, Claude Code; the virtual environment lives in `/home/vscode/.local/dev-venv` |
 | `.github/` | Workflows (`ci.yml`, `release.yml`, `site.yml` (rebuilds lekto.dev on a release), Release Drafter, labels, stale, lock), labels, templates, `scripts/` (the test of the action pins) |
-| `.knowledge/` | The knowledge in German as small notes with frontmatter; start with `INDEX.md` and `README.md`. A checkout of the private repository `lektohq/lekto-knowledge`, shared with lekto and pylekto and ignored by this one (see "Working style") |
+| `.knowledge/` | The knowledge in German as small notes with frontmatter: `open/` what is open, `closed/` what is answered; read `INDEX.md` first, `INDEX-archive.md` holds what is done and the history, `README.md` the rules. A checkout of the private repository `lektohq/lekto-knowledge`, shared with lekto and pylekto and ignored by this one (see "Working style") |
 
 ## Commands
 
@@ -97,27 +97,33 @@ builds the release notes from them. Renovate (`renovate.json`, the hosted app) l
 and hassfest, the devcontainer, prek's hooks), `ci` (actions); it suggests a version 10 days after
 its release at the earliest.
 The version bump follows the labels (`breaking-change` or `major`: major; `new-feature` or
-`minor`: minor; else patch). Tobi publishes and tags the release from the draft.
+`minor`: minor; else patch). Tobi publishes and tags the release from the draft
+(`.knowledge/process/labels.md`).
 A pull request a user notices fills the section `## Release notes` of its description with one
 sentence on what changes for them; it stands under the title in the release notes.
 
 ## Language
 
 Code, comments, commit messages and documentation (README, docstrings) are English. The notes in
-`.knowledge/` are German.
+`.knowledge/` are German (`.knowledge/process/language.md`).
 
 ## Working style
 
-- Plan first: read the notes in `.knowledge/` (`INDEX.md` first, area `homeassistant`), propose a
-  plan, wait for approval.
+- Plan first (`.knowledge/process/plan-first.md`): read `.knowledge/INDEX.md` first (area
+  `homeassistant`; `INDEX-archive.md` holds what is done and the history), then the notes the task
+  needs and the `process/` notes it touches, named with each rule here; propose a plan, wait for
+  approval.
 - Decisions, plans, open points, working rules and history live only in the private repository
   `lektohq/lekto-knowledge`, checked out at `.knowledge/` (after a fresh clone:
   `git clone https://github.com/lektohq/lekto-knowledge.git .knowledge`). lekto and pylekto have
   their own checkouts of it: `git pull` before working, and commit and push every change straight to
-  its `main` (`uv run tools/index.py` checks the notes and writes the index); nothing stays only
-  local, and none of it goes into this repository. Notes about this integration carry the area
-  `homeassistant` and their `code:` paths the prefix `lekto-homeassistant/`. Docstrings point at
-  notes as `.knowledge/<folder>/<name>.md`.
+  its `main` (`uv run tools/index.py` checks the notes and writes the indexes;
+  `.knowledge/process/knowledge-notes.md`); nothing stays only local, and none of it goes into this
+  repository. What is open is the list of `.knowledge/open/`; an answered note moves to
+  `closed/`. Notes about this integration carry the area `homeassistant` and their `code:` paths
+  the prefix `lekto-homeassistant/`. Docstrings point at notes as `.knowledge/<folder>/<name>.md`.
 - If something is unclear or a decision is missing, ask before implementing. Do not deviate from
   the decisions in `.knowledge/decisions/` on your own.
+- Push and open a pull request only when Tobi asks; merge after his look and with green CI
+  (`.knowledge/process/push-and-merge.md`, `.knowledge/process/check-ci-before-merge.md`).
 - Small, thematically separate commits. Keep answers short and precise.
