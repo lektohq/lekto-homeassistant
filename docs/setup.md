@@ -76,8 +76,7 @@ offers two ways out:
 Lekto and the integration each speak a version of Lekto's API. While Lekto is in beta, every
 change of the API raises its version, and the integration speaks exactly one; from 1.0 on, an
 integration also works with a Lekto that only added to the API. When they do not fit, the
-integration still sets up and goes on, as most of the API usually works, and reports it under
-**Settings → System → Repairs**, naming the entry and both versions:
+integration reports it under **Settings → System → Repairs**, naming the entry and both versions:
 
 - **"Lekto (lekto.example.com): update the integration"**: Lekto speaks a newer API. Update the
   integration in the Marketplace.
@@ -86,10 +85,15 @@ integration still sets up and goes on, as most of the API usually works, and rep
 - **"Lekto (lekto.example.com): unreadable API version"**: Lekto names a version the integration
   cannot read. Update both to their newest releases.
 
+The integration goes on as far as it can read Lekto's answers. An older Lekto may lack what the
+integration reads, such as a newer field of the inbox's numbers: then the entry does not set up,
+shows why under **Settings → Devices & services**, and tries again by itself until Lekto is
+updated.
+
 The repair cannot be fixed from Home Assistant; it goes once the two fit and the entry sets up
 again. Updating the integration restarts Home Assistant; after an update of Lekto the entry sets
-itself up again when the token has `system:read`, else reload it under **Settings → Devices &
-services**.
+itself up again when the token has `system:read` or when it had not set up, else reload it under
+**Settings → Devices & services**.
 
 ## A new address
 

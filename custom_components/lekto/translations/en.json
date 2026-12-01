@@ -198,7 +198,7 @@
     },
     "api_older": {
       "title": "Lekto ({name}): update Lekto",
-      "description": "Lekto {lekto_version} speaks version {api_version} of its API, older than the version {integration_api} this integration speaks. Some numbers, events or actions may fail. Update Lekto where it runs; the repair goes once both fit."
+      "description": "Lekto {lekto_version} speaks version {api_version} of its API, older than the version {integration_api} this integration speaks. Some numbers, events or actions may fail; the entry may not set up at all. Update Lekto where it runs; the repair goes once both fit."
     },
     "api_unknown": {
       "title": "Lekto ({name}): unreadable API version",
