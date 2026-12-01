@@ -43,8 +43,8 @@ async def test_diagnostics(
     for secret in (TOKEN, URL, INSTANCE_ID, "homeassistant", "Home Assistant"):
         assert secret not in text, secret
     assert diagnostics["lekto"] == {
-        "lekto_version": "0.17.3",
-        "api_version": "0.9",
+        "lekto_version": "0.18.0",
+        "api_version": "0.13",
         "capabilities": ["diagnostics", "documents", "events", "mail", "names", "spaces", "upload"],
         "rights": [
             "admin:count_all",
@@ -68,12 +68,21 @@ async def test_diagnostics(
     inbox = data["inbox"]
     assert isinstance(inbox, dict)
     assert inbox["worst_lane"] == "red"
+    assert inbox["groups"] == {
+        "intervene": 2,
+        "document_date": 1,
+        "contact": 3,
+        "document_type": 2,
+        "fields": 1,
+        "processing": 1,
+        "new": 3,
+    }
     version = data["version"]
     assert isinstance(version, dict)
     assert version["latest"] == {
-        "version": "0.18.0",
+        "version": "0.19.0",
         "published_at": "2026-11-18T12:00:00Z",
-        "url": "https://releases.example.com/lekto/v0.18.0",
+        "url": "https://releases.example.com/lekto/v0.19.0",
     }
 
 

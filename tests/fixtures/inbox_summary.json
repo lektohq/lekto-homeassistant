@@ -5,5 +5,14 @@
   "processing": 1,
   "done": 40,
   "open": 11,
-  "worst_lane": "red"
+  "worst_lane": "red",
+  "groups": {
+    "intervene": 2,
+    "document_date": 1,
+    "contact": 3,
+    "document_type": 2,
+    "fields": 1,
+    "processing": 1,
+    "new": 3
+  }
 }

@@ -1500,7 +1500,7 @@ dev = [
     { name = "covdefaults", specifier = ">=2.3.0" },
     { name = "mypy", specifier = ">=2.4.1" },
     { name = "prek", specifier = ">=0.5.9" },
-    { name = "pylekto", specifier = ">=0.9.2" },
+    { name = "pylekto", specifier = ">=0.13.0" },
     { name = "pytest-cov", specifier = ">=7.1.0" },
     { name = "pytest-homeassistant", specifier = ">=2026.11.0" },
     { name = "ruff", specifier = ">=0.17.3" },
@@ -2301,15 +2301,15 @@ crypto = [
 
 [[package]]
 name = "pylekto"
-version = "0.9.2"
+version = "0.13.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx2" },
     { name = "pydantic" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/62/cc/8f2e3b67b0bc772b71ac0b8b8753c77dc7ed1746baffa18acc6f6d202cbb/pylekto-0.9.2.tar.gz", hash = "sha256:97134bfd846b17e07c33d272d8c6239bc1a2a3bac779ccccfb12de15412533d2", size = 102741, upload-time = "2026-11-28T20:32:19.834Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/3b/75/7270d5af45294e5a2c576383783eec7b4aa89899a6596b9b0614ffc487ff/pylekto-0.13.0.tar.gz", hash = "sha256:7f8ad128282723f538c835b834c85f4411a74004fe2df7d6bd74e1fe2df9d866", size = 103967, upload-time = "2026-12-01T09:59:08.614Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/79/1b/516701faf62dcb1948db673636e47cac5a7d1b4b70125fbe86b7344ab4f3/pylekto-0.9.2-py3-none-any.whl", hash = "sha256:d89357e8447c1864a41cfea84cd351acd31977ae848d58b1eb7679268a02b0fb", size = 113846, upload-time = "2026-11-28T20:32:18.444Z" },
+    { url = "https://files.pythonhosted.org/packages/5b/80/be720230d22004b2947ba93a9e232595ba12b850edc6f0a99e426d43794f/pylekto-0.13.0-py3-none-any.whl", hash = "sha256:a105bb9e16f5d699796f9b43296d530ea5e47709568444bcee5cea8d62070764", size = 115098, upload-time = "2026-12-01T09:59:07.152Z" },
 ]
 
 [[package]]
