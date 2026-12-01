@@ -38,7 +38,7 @@ restarts.
 | `document_date` | Its date, such as `2026-11-03` | |
 | `contact` | The contact's name | `master_data:read` |
 | `document_type` | The document type's name | `master_data:read` |
-| `tags` | The names of its tags, as a list | `master_data:read` |
+| `tags` | The names of its tags, as a list, closed ones too | `master_data:read` |
 | `space` | The name of its space | `spaces:read` (with `admin:documents_all`) |
 
 The options offer only the fields the token's rights allow, and nothing without the rights of
