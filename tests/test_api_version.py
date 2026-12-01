@@ -6,7 +6,7 @@ import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
-from pylekto import API_VERSION
+from pylekto import API_VERSION, LektoResponseError
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.lekto.const import DOMAIN
@@ -83,3 +83,19 @@ async def test_gone_once_it_fits(
     assert issues.async_get_issue(DOMAIN, f"{config_entry.entry_id}_api_version") is None
     assert issues.async_get_issue(DOMAIN, f"{config_entry.entry_id}_diagnostics_lost") is not None
 
+
+async def test_older_lekto_lacks_what_is_read(
+    hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry
+) -> None:
+    """An older Lekto that lacks what the integration reads: no setup, but the repair stands."""
+    _api(lekto, "0.9")
+    lekto.inbox.summary.side_effect = LektoResponseError(
+        "Lekto's answer to GET /api/v1/inbox/summary is no InboxSummaryOut"
+    )
+
+    await setup_integration(hass, config_entry)
+
+    assert config_entry.state is ConfigEntryState.SETUP_RETRY
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"{config_entry.entry_id}_api_version")
+    assert issue is not None
+    assert issue.translation_key == "api_older"

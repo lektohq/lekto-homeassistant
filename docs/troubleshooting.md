@@ -21,6 +21,9 @@
 - **"Lekto (…): update …" or "Lekto (…): unreadable API version" under Repairs.** Lekto and the
   integration speak different versions of the API; see [another version of Lekto's
   API](setup.md#another-version-of-lektos-api).
+- **The entry does not set up, and "Lekto (…): update Lekto" stands under Repairs.** Lekto is
+  older than the integration and lacks what it reads. Update Lekto; the entry then sets up by
+  itself.
 - **Home Assistant asks for a new token.** Lekto no longer accepts the token or it lost a required
   right; enter a new one ([a new token](setup.md#a-new-token)).
 - **The entry fails with "another Lekto instance".** The address now leads to another instance:
