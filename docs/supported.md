@@ -2,8 +2,9 @@
 
 ## Lekto
 
-This release of the integration works with Lekto 0.18.0 (its API 0.13). While Lekto is in beta, every change of its API raises that version, and each release of the integration speaks
-exactly one: after an update of Lekto, update the integration too. When the two do not fit, the
+This release of the integration works with Lekto 0.19.0 (its API 0.15). While Lekto is in beta,
+every change of its API raises that version, and each release of the integration speaks exactly
+one: after an update of Lekto, update the integration too. When the two do not fit, the
 integration says what to update and goes on as far as it can read Lekto's answers; an older Lekto
 may keep it from setting up ([setup](setup.md#another-version-of-lektos-api)).
 The integration needs only Lekto's address and an API token.
