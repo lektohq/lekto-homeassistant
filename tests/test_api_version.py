@@ -28,7 +28,7 @@ def _api(lekto: MagicMock, api_version: str) -> None:
 
 @pytest.mark.parametrize(
     ("api_version", "key"),
-    [("0.14", "api_newer"), ("0.1", "api_older"), ("0.2.1", "api_unknown")],
+    [("0.16", "api_newer"), ("0.1", "api_older"), ("0.2.1", "api_unknown")],
 )
 async def test_repair(
     hass: HomeAssistant,
@@ -51,7 +51,7 @@ async def test_repair(
     assert issue.config_entry_id == config_entry.entry_id
     assert issue.translation_placeholders == {
         "name": "Lekto",
-        "lekto_version": "0.18.0",
+        "lekto_version": "0.19.0",
         "api_version": api_version,
         "integration_api": API_VERSION,
     }
@@ -72,7 +72,7 @@ async def test_gone_once_it_fits(
     hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry
 ) -> None:
     """Set up again with an API that fits, the repair goes; a lost right's repair stays."""
-    _api(lekto, "0.14")
+    _api(lekto, "0.16")
     await setup_integration(hass, config_entry)
     issues = ir.async_get(hass)
     assert issues.async_get_issue(DOMAIN, f"{config_entry.entry_id}_api_version") is not None
