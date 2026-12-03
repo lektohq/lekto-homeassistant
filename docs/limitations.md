@@ -10,7 +10,7 @@
   carries only the document's id; names need `master_data:read` or `spaces:read`.
 - **Updates are not installed from Home Assistant.** The update entity tells about a new release;
   Lekto is updated where it runs.
-- **A Lekto from 0.19.0 on.** An older Lekto raises a repair, some functions may fail, and it
+- **A Lekto from 0.19.1 on.** An older Lekto raises a repair, some functions may fail, and it
   may keep the entry from setting up, until Lekto is updated. A newer Lekto works as far as the
   integration knows it.
 - **Numbers every 60 seconds.** Without the rights of the document event, the sensors change only

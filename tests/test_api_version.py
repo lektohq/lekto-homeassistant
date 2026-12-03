@@ -49,7 +49,7 @@ async def test_repair(
     # Lekto versions only: the version of the API stays among machines.
     assert issue.translation_placeholders == {
         "name": "Lekto",
-        "lekto_version": "0.19.0",
+        "lekto_version": "0.19.1",
         "minimum": MINIMUM_LEKTO,
     }
 
@@ -141,7 +141,7 @@ async def test_a_request_lekto_does_not_take_yet(
 ) -> None:
     """Refused before sending: the message says to update Lekto."""
     lekto.inbox.summary.side_effect = LektoUnsupportedError(
-        "GET /inbox/summary needs Lekto 0.20.0 or newer; this is Lekto 0.19.0"
+        "GET /inbox/summary needs Lekto 0.20.0 or newer; this is Lekto 0.19.1"
     )
 
     await setup_integration(hass, config_entry)

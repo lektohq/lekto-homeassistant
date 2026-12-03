@@ -31,7 +31,7 @@ talks to Lekto's REST API in the local network through
 ## Requirements
 
 - Home Assistant 2026.11 or newer
-- Lekto 0.19.0 or newer, reachable from Home Assistant
+- Lekto 0.19.1 or newer, reachable from Home Assistant
 - An admin account in Lekto, to make the API token
 
 ## Installation
