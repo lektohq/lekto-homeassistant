@@ -185,7 +185,7 @@ async def test_upload_lekto_too_old(
     hass: HomeAssistant, lekto: MagicMock, loaded: MockConfigEntry
 ) -> None:
     """A request the connected Lekto does not take yet says to update Lekto."""
-    message = "POST /documents with space_id needs Lekto 0.20.0 or newer; this is Lekto 0.19.0"
+    message = "POST /documents with space_id needs Lekto 0.20.0 or newer; this is Lekto 0.19.1"
     lekto.documents.upload.side_effect = LektoUnsupportedError(message)
 
     with pytest.raises(HomeAssistantError) as raised:

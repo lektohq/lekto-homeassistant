@@ -49,7 +49,7 @@ fails on a tag.
 ## Rules
 
 - The integration talks to Lekto only through pylekto; no HTTP of its own. `manifest.json` pins
-  pylekto exactly (`pylekto==0.15.1`), as Home Assistant requires; Renovate raises it.
+  pylekto exactly (`pylekto==0.16.0`), as Home Assistant requires; Renovate raises it.
 - The integration runs with every Lekto from `MINIMUM_LEKTO` on (`const.py`: the release of the
   oldest API the pinned pylekto speaks, `pylekto.APIS`;
   `.knowledge/decisions/2026-12-03-client-compatibility.md`). A repair comes only for an older

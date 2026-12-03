@@ -38,7 +38,7 @@ async def test_update_available(
     state = hass.states.get(UPDATE)
     assert state is not None
     assert state.state == STATE_ON
-    assert state.attributes[ATTR_INSTALLED_VERSION] == "0.19.0"
+    assert state.attributes[ATTR_INSTALLED_VERSION] == "0.19.1"
     assert state.attributes[ATTR_LATEST_VERSION] == "0.20.0"
     assert state.attributes["release_url"] == "https://releases.example.com/lekto/v0.20.0"
     assert state.attributes["supported_features"] == 0
@@ -59,7 +59,7 @@ async def test_up_to_date(
     state = hass.states.get(UPDATE)
     assert state is not None
     assert state.state == STATE_OFF
-    assert state.attributes[ATTR_LATEST_VERSION] == "0.19.0"
+    assert state.attributes[ATTR_LATEST_VERSION] == "0.19.1"
     assert state.attributes["release_url"] is None
 
 
@@ -99,7 +99,7 @@ async def test_newest_unknown(
     state = hass.states.get(UPDATE)
     assert state is not None
     assert state.state == STATE_UNKNOWN
-    assert state.attributes[ATTR_INSTALLED_VERSION] == "0.19.0"
+    assert state.attributes[ATTR_INSTALLED_VERSION] == "0.19.1"
     assert state.attributes[ATTR_LATEST_VERSION] is None
 
 
@@ -126,7 +126,7 @@ async def test_lekto_updated(
     """When Lekto runs another version than at setup, the entry is set up again."""
     await setup_integration(hass, config_entry)
     lekto.version.get.return_value = version(
-        lekto_version="0.19.1", latest=None, update_available=False
+        lekto_version="0.19.2", latest=None, update_available=False
     )
 
     with patch.object(hass.config_entries, "async_schedule_reload") as reload:
@@ -143,7 +143,7 @@ async def test_other_version_than_at_setup(
     freezer: FrozenDateTimeFactory,
 ) -> None:
     """A version other than the one Lekto named at setup, and that stays, reloads nothing."""
-    lekto.version.get.return_value = version(lekto_version="0.19.1")
+    lekto.version.get.return_value = version(lekto_version="0.19.2")
 
     with patch.object(hass.config_entries, "async_schedule_reload") as reload:
         await setup_integration(hass, config_entry)

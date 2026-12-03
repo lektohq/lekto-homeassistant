@@ -73,7 +73,7 @@ offers two ways out:
 
 ## An older Lekto
 
-The integration works with Lekto 0.19.0 or newer ([supported versions](supported.md)). With an
+The integration works with Lekto 0.19.1 or newer ([supported versions](supported.md)). With an
 older Lekto it reports **"Lekto (lekto.example.com): update Lekto"** under **Settings → System →
 Repairs**, naming the entry, the Lekto it reached and the one it needs. Update Lekto where it runs.
 

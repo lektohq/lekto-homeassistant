@@ -2,7 +2,7 @@
 
 ## Lekto
 
-This release of the integration works with Lekto 0.19.0 or newer. A newer Lekto than the
+This release of the integration works with Lekto 0.19.1 or newer. A newer Lekto than the
 integration knows works as far as the integration knows it: a newer release of the integration
 may use more of it. An older Lekto raises a repair that says to update Lekto; it may keep the
 entry from setting up ([setup](setup.md#an-older-lekto)).
