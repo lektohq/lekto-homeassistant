@@ -22,6 +22,7 @@ from pylekto import LektoConflictError, LektoError, LektoValidationError
 
 from .capabilities import RIGHTS, Capability, rights_text
 from .const import DOMAIN, LANES
+from .coordinator import too_old_or
 from .names import NEEDS, Kind, document_names
 
 if TYPE_CHECKING:
@@ -139,7 +140,7 @@ def _failed(err: LektoError) -> HomeAssistantError:
     """Lekto refused or was not reachable: nothing the caller of the action did wrong."""
     return HomeAssistantError(
         translation_domain=DOMAIN,
-        translation_key="action_failed",
+        translation_key=too_old_or(err, "action_failed"),
         translation_placeholders={"error": str(err)},
     )
 

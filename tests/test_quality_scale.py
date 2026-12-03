@@ -7,6 +7,7 @@ check; the rules it checks through a flow or a setup are held by the tests of th
 
 import ast
 import json
+import re
 from importlib import metadata
 from pathlib import Path
 
@@ -14,6 +15,7 @@ import pytest
 from homeassistant.util.yaml import load_yaml_dict
 
 from custom_components.lekto import PLATFORMS
+from custom_components.lekto.const import MINIMUM_LEKTO
 
 INTEGRATION = Path(__file__).parent.parent / "custom_components" / "lekto"
 
@@ -156,3 +158,18 @@ def test_requirements_typed() -> None:
     ]
 
     assert not untyped
+
+
+def test_the_documentation_names_the_oldest_lekto() -> None:
+    """Every "Lekto X or newer" and "from X on" names the Lekto the pinned pylekto needs."""
+    root = INTEGRATION.parent.parent
+    texts = [root / "README.md", *(root / "docs").glob("*.md")]
+    named = {
+        version
+        for path in texts
+        for version in re.findall(
+            r"Lekto ([0-9]+\.[0-9]+\.[0-9]+) or newer|Lekto from ([0-9.]+[0-9]) on",
+            " ".join(path.read_text(encoding="utf-8").split()),
+        )
+    }
+    assert {part for found in named for part in found if part} == {MINIMUM_LEKTO}

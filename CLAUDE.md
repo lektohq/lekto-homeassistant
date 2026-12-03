@@ -9,7 +9,7 @@ newer. The repository is decided in `.knowledge/decisions/2026-11-19-homeassista
 
 | Path | Content |
 | --- | --- |
-| `custom_components/lekto/` | The integration: `manifest.json` (version `0.0.0`, set from the tag on release), `__init__.py` (setup), `capabilities.py` (what the token's rights allow), `repairs.py` (a right the token lost, another version of the API), `config_flow.py` (also the options: the document event's fields), `names.py` (kept names of contacts, types, tags, spaces), `coordinator.py` (the numbers, every 60 s), `stream.py` (Lekto's events, connected again when lost; it knows whether the stream flows), `entity.py` (the base entity with the device, and the one that follows the coordinator), `sensor.py`, `event.py` (the document event), `update.py` (the newest release of Lekto), `services.py` and `services.yaml` (the actions), `diagnostics.py`, `const.py`, `icons.json`, `translations/` (en, de), `quality_scale.yaml` (the state of every rule; all done, Platinum in `manifest.json`), `brand/` (the owl as icon) |
+| `custom_components/lekto/` | The integration: `manifest.json` (version `0.0.0`, set from the tag on release), `__init__.py` (setup), `capabilities.py` (what the token's rights allow), `repairs.py` (a right the token lost, a Lekto too old), `config_flow.py` (also the options: the document event's fields), `names.py` (kept names of contacts, types, tags, spaces), `coordinator.py` (the numbers, every 60 s), `stream.py` (Lekto's events, connected again when lost; it knows whether the stream flows), `entity.py` (the base entity with the device, and the one that follows the coordinator), `sensor.py`, `event.py` (the document event), `update.py` (the newest release of Lekto), `services.py` and `services.yaml` (the actions), `diagnostics.py`, `const.py`, `icons.json`, `translations/` (en, de), `quality_scale.yaml` (the state of every rule; all done, Platinum in `manifest.json`), `brand/` (the owl as icon) |
 | `docs/` | The user documentation, after the `docs-*` rules of the quality scale |
 | `hacs.json` | What the Marketplace reads: name, Home Assistant from 2026.11.0, a release as `lekto.zip` |
 | `tests/` | pytest with the fixtures of `pytest-homeassistant` (`hass`, `MockConfigEntry`, …); `setup_integration` in `tests/__init__.py` sets an entry up; `tests/ruff.toml` adjusts the rules for tests |
@@ -49,7 +49,14 @@ fails on a tag.
 ## Rules
 
 - The integration talks to Lekto only through pylekto; no HTTP of its own. `manifest.json` pins
-  pylekto exactly (`pylekto==0.15.0`), as Home Assistant requires; Renovate raises it.
+  pylekto exactly (`pylekto==0.15.1`), as Home Assistant requires; Renovate raises it.
+- The integration runs with every Lekto from `MINIMUM_LEKTO` on (`const.py`: the release of the
+  oldest API the pinned pylekto speaks, `pylekto.APIS`;
+  `.knowledge/decisions/2026-12-03-client-compatibility.md`). A repair comes only for an older
+  Lekto; a newer one runs on with a line in the log. Texts name Lekto versions, never the
+  version of the API, which stays in the diagnostics. A request the connected Lekto does not take
+  yet (`LektoUnsupportedError`) fails as `lekto_too_old`. The documentation names the minimum as
+  "Lekto X or newer"; a test keeps it equal to `MINIMUM_LEKTO`.
 - Home Assistant comes with `pytest-homeassistant`, one package per Home Assistant release, which
   pins `homeassistant` exactly; Renovate raises it together with the image of hassfest.
 - The integration aims at the highest tier of Home Assistant's quality scale (Platinum);

@@ -9,7 +9,7 @@
       "invalid_auth": "Lekto nimmt das Token nicht an: Es ist unbekannt, abgelaufen oder widerrufen.",
       "missing_rights": "Dem Token fehlen Rechte. Nötig sind {rights}.",
       "unknown": "Unerwarteter Fehler.",
-      "unsupported": "Der Server antwortet nicht wie Lekto: Die Adresse führt woandershin, oder Lekto ist zu alt für diese Integration."
+      "unsupported": "Der Server antwortet nicht wie Lekto: Die Adresse führt woandershin, oder Lekto ist zu alt für diese Integration, die Lekto {minimum} oder neuer braucht."
     },
     "step": {
       "reauth_confirm": {
@@ -172,6 +172,9 @@
     "invalid_auth": {
       "message": "Lekto nimmt das Token nicht an: Es ist unbekannt, abgelaufen oder widerrufen."
     },
+    "lekto_too_old": {
+      "message": "Lekto ist dafür zu alt ({error}). Lekto dort aktualisieren, wo es läuft."
+    },
     "missing_rights": {
       "message": "Dem Token fehlen Rechte: {rights}."
     },
@@ -182,7 +185,7 @@
       "message": "Lekto kennt nichts mit dem Namen „{name}“."
     },
     "unsupported": {
-      "message": "Der Server antwortet nicht wie Lekto: Die Adresse führt woandershin, oder Lekto ist zu alt für diese Integration."
+      "message": "Der Server antwortet nicht wie Lekto: Die Adresse führt woandershin, oder Lekto ist zu alt für diese Integration, die Lekto {minimum} oder neuer braucht."
     },
     "update_failed": {
       "message": "Abruf der Zahlen von Lekto fehlgeschlagen: {error}"
@@ -192,18 +195,6 @@
     }
   },
   "issues": {
-    "api_newer": {
-      "title": "Lekto ({name}): Integration aktualisieren",
-      "description": "Lekto {lekto_version} spricht die Version {api_version} seiner API, neuer als die Version {integration_api} dieser Integration. Manche Zahlen, Ereignisse oder Aktionen können fehlschlagen. Die Integration im Marketplace aktualisieren; die Reparatur verschwindet, sobald beide passen."
-    },
-    "api_older": {
-      "title": "Lekto ({name}): Lekto aktualisieren",
-      "description": "Lekto {lekto_version} spricht die Version {api_version} seiner API, älter als die Version {integration_api} dieser Integration. Manche Zahlen, Ereignisse oder Aktionen können fehlschlagen; der Eintrag richtet sich womöglich gar nicht ein. Lekto dort aktualisieren, wo es läuft; die Reparatur verschwindet, sobald beide passen."
-    },
-    "api_unknown": {
-      "title": "Lekto ({name}): API-Version unlesbar",
-      "description": "Lekto {lekto_version} nennt als Version seiner API {api_version}, die diese Integration nicht lesen kann; sie spricht die Version {integration_api}. Manche Zahlen, Ereignisse oder Aktionen können fehlschlagen. Lekto und die Integration auf ihre neuesten Versionen aktualisieren; die Reparatur verschwindet, sobald beide passen."
-    },
     "diagnostics_lost": {
       "fix_flow": {
         "abort": {
@@ -249,6 +240,10 @@
         }
       },
       "title": "Lekto ({name}): Dokument-Ereignisse aus"
+    },
+    "lekto_older": {
+      "title": "Lekto ({name}): Lekto aktualisieren",
+      "description": "Lekto {lekto_version} ist älter, als diese Integration unterstützt: Sie braucht Lekto {minimum} oder neuer. Manche Zahlen, Ereignisse oder Aktionen können fehlschlagen; der Eintrag richtet sich womöglich gar nicht ein. Lekto dort aktualisieren, wo es läuft; die Reparatur verschwindet, sobald es neu genug ist."
     }
   },
   "options": {

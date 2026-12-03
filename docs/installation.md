@@ -3,8 +3,7 @@
 ## Requirements
 
 - Home Assistant 2026.11 or newer
-- Lekto 0.19.0 (its API 0.15), reachable from Home Assistant; while Lekto is in beta, a newer Lekto
-  may need a newer version of the integration
+- Lekto 0.19.0 or newer, reachable from Home Assistant
 - An admin of Lekto, to make the API token ([Setup](setup.md))
 
 ## Installing

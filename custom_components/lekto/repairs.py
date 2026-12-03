@@ -1,15 +1,16 @@
-"""Repairs of the Lekto integration: a capability the token lost, another version of the API."""
+"""Repairs of the Lekto integration: a capability the token lost, a Lekto too old for it."""
 
+import logging
 from typing import TYPE_CHECKING, Any
 
 import probatio
 from homeassistant.components.repairs import RepairsFlow
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
-from pylekto import API_VERSION, api_fit
+from pylekto import api_fit
 
 from .capabilities import ENTITY_KEYS, RIGHTS, Capability, rights_text
-from .const import CONF_CAPABILITIES, DOMAIN
+from .const import CONF_CAPABILITIES, DOMAIN, MINIMUM_LEKTO
 
 if TYPE_CHECKING:
     from homeassistant.components.repairs import RepairsFlowResult
@@ -17,6 +18,8 @@ if TYPE_CHECKING:
     from pylekto.models import Me
 
     from .coordinator import LektoConfigEntry
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def _lost_issue_id(entry: LektoConfigEntry, capability: Capability) -> str:
@@ -26,7 +29,10 @@ def _lost_issue_id(entry: LektoConfigEntry, capability: Capability) -> str:
 def note_issues(
     hass: HomeAssistant, entry: LektoConfigEntry, me: Me, given: frozenset[Capability]
 ) -> None:
-    """Raise the repairs of a setup: each capability the token lost, and an API that may not fit.
+    """Raise the repairs of a setup: each capability the token lost, and a Lekto too old.
+
+    A Lekto newer than pylekto knows runs on, read as the newest API pylekto speaks
+    (.knowledge/decisions/2026-12-03-client-compatibility.md): no repair, a line in the log.
 
     Every repair of the entry is raised here, as the refresh removes those it does not see again.
     """
@@ -51,21 +57,26 @@ def note_issues(
             )
         fit = api_fit(me.api_version)
         # The integration goes on: much of the API may still work, and the repair says what to do.
-        if fit != "fits":
+        if fit in {"older", "unknown"}:
             ir.async_create_issue(
                 hass,
                 DOMAIN,
-                f"{entry.entry_id}_api_version",
+                f"{entry.entry_id}_lekto_older",
                 config_entry_id=entry.entry_id,
                 is_fixable=False,
                 severity=ir.IssueSeverity.WARNING,
-                translation_key=f"api_{fit}",
+                translation_key="lekto_older",
                 translation_placeholders={
                     "name": entry.title,
                     "lekto_version": me.lekto_version,
-                    "api_version": me.api_version,
-                    "integration_api": API_VERSION,
+                    "minimum": MINIMUM_LEKTO,
                 },
+            )
+        elif fit == "newer":
+            _LOGGER.info(
+                "Lekto %s is newer than this integration knows; it goes on, and a newer release "
+                "of the integration may use more of it",
+                me.lekto_version,
             )
     if entry.data.get(CONF_CAPABILITIES) != kept:
         hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_CAPABILITIES: kept})

@@ -1,5 +1,6 @@
 """The Lekto integration: Lekto DMS in Home Assistant."""
 
+import warnings
 from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.const import CONF_API_TOKEN, CONF_URL, CONF_VERIFY_SSL, Platform
@@ -17,10 +18,11 @@ from pylekto import (
     LektoError,
     LektoForbiddenError,
     LektoResponseError,
+    LektoVersionWarning,
 )
 
 from .capabilities import Capability, capabilities, missing_rights, rights_text
-from .const import DOMAIN, REQUIRED_RIGHTS
+from .const import DOMAIN, MINIMUM_LEKTO, REQUIRED_RIGHTS
 from .coordinator import LektoConfigEntry, LektoCoordinator
 from .repairs import note_issues
 from .services import async_setup_services
@@ -34,6 +36,10 @@ if TYPE_CHECKING:
 PLATFORMS: list[Platform] = [Platform.EVENT, Platform.SENSOR, Platform.UPDATE]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+# pylekto's warning tells to update pylekto or Lekto; the repair and the log say it in the
+# integration's words (repairs.note_issues).
+warnings.filterwarnings("ignore", category=LektoVersionWarning)
 
 # What a failed connection means for the entry: a new token, no further try, or a later one.
 SETUP_ERRORS: Final[dict[str, type[HomeAssistantError]]] = {
@@ -71,6 +77,15 @@ def connect_error(err: LektoError) -> str:
     return "cannot_connect"
 
 
+def _setup_placeholders(key: str) -> dict[str, str] | None:
+    """Name what the message of a failed setup names: the rights, or the oldest Lekto."""
+    if key == "missing_rights":
+        return {"rights": rights_text(REQUIRED_RIGHTS)}
+    if key == "unsupported":
+        return {"minimum": MINIMUM_LEKTO}
+    return None
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: LektoConfigEntry) -> None:
     """Connect to Lekto and check that the token still fits the entry."""
     client = create_client(hass, entry.data)
@@ -81,9 +96,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LektoConfigEntry) -> Non
         raise SETUP_ERRORS[key](
             translation_domain=DOMAIN,
             translation_key=key,
-            translation_placeholders=(
-                {"rights": rights_text(REQUIRED_RIGHTS)} if key == "missing_rights" else None
-            ),
+            translation_placeholders=_setup_placeholders(key),
         ) from err
     if str(me.instance_id) != entry.unique_id:
         raise ConfigEntryError(translation_domain=DOMAIN, translation_key="wrong_instance")

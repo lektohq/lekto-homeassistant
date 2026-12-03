@@ -8,7 +8,8 @@
 | Lekto does not accept the token | The token is unknown, expired or revoked: make a new one in Lekto |
 | The token lacks rights | The token misses `documents:count` or `admin:count_all`; the token's user must be an active admin ([setup](setup.md#the-api-token)) |
 | The server does not answer as Lekto does | The address leads to something else: check it. Or Lekto is too old for this integration: update Lekto ([supported versions](supported.md)) |
-| Failed to fetch the numbers from Lekto: Lekto's answer to GET /api/v1/inbox/summary is no InboxSummaryOut | Lekto is older than this integration and lacks what it reads; a repair says "update Lekto". Update Lekto; the entry then sets up by itself ([another version of Lekto's API](setup.md#another-version-of-lektos-api)) |
+| Failed to fetch the numbers from Lekto: Lekto's answer to GET /api/v1/inbox/summary is no InboxSummaryOut | Lekto is older than this integration and lacks what it reads; a repair says "update Lekto". Update Lekto; the entry then sets up by itself ([an older Lekto](setup.md#an-older-lekto)) |
+| Lekto is too old for this (… needs Lekto … or newer; this is Lekto …) | The entry or an action needs something a newer Lekto brings: update Lekto ([an older Lekto](setup.md#an-older-lekto)) |
 | This Lekto instance is already set up | Each instance is set up once; to change its address, use **Reconfigure** on the existing entry |
 | Lekto at this address is another instance than the one set up | When reconfiguring or entering a new token: the address or token belongs to another Lekto instance; use the one the entry was set up with, or remove the entry and add the other instance |
 | Unexpected error | Something the integration did not expect; turn on the debug log (below) and report it |
@@ -19,9 +20,8 @@
   it answers. They come back by themselves.
 - **"Lekto (…): … off" under Repairs.** The token of the entry named in brackets lost a right;
   see [a right gone](setup.md#a-right-gone).
-- **"Lekto (…): update …" or "Lekto (…): unreadable API version" under Repairs.** Lekto and the
-  integration speak different versions of the API; see [another version of Lekto's
-  API](setup.md#another-version-of-lektos-api).
+- **"Lekto (…): update Lekto" under Repairs.** Lekto is older than the integration needs; see
+  [an older Lekto](setup.md#an-older-lekto).
 - **Home Assistant asks for a new token.** Lekto no longer accepts the token or it lost a required
   right; enter a new one ([a new token](setup.md#a-new-token)).
 - **The entry fails with "another Lekto instance".** The address now leads to another instance:

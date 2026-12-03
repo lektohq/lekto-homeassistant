@@ -13,7 +13,12 @@ from homeassistant.components.media_source import Unresolvable
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.setup import async_setup_component
 from homeassistant.util.yaml import load_yaml_dict
-from pylekto import LektoConflictError, LektoConnectionError, LektoValidationError
+from pylekto import (
+    LektoConflictError,
+    LektoConnectionError,
+    LektoUnsupportedError,
+    LektoValidationError,
+)
 from pylekto.models import Problem
 
 from custom_components.lekto.const import DOMAIN, EVENT_FIELDS
@@ -173,6 +178,21 @@ async def test_upload_failed(
         await _call(hass, loaded, "upload", file=FILE)
 
     assert raised.value.translation_key == "action_failed"
+
+
+@pytest.mark.usefixtures("media")
+async def test_upload_lekto_too_old(
+    hass: HomeAssistant, lekto: MagicMock, loaded: MockConfigEntry
+) -> None:
+    """A request the connected Lekto does not take yet says to update Lekto."""
+    message = "POST /documents with space_id needs Lekto 0.20.0 or newer; this is Lekto 0.19.0"
+    lekto.documents.upload.side_effect = LektoUnsupportedError(message)
+
+    with pytest.raises(HomeAssistantError) as raised:
+        await _call(hass, loaded, "upload", file=FILE)
+
+    assert raised.value.translation_key == "lekto_too_old"
+    assert raised.value.translation_placeholders == {"error": message}
 
 
 async def test_upload_not_local(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
