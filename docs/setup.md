@@ -71,29 +71,24 @@ offers two ways out:
 - **Remove the entities** that the right opened. The repair does not come back; a later token
   with the right brings them back.
 
-## Another version of Lekto's API
+## An older Lekto
 
-Lekto and the integration each speak a version of Lekto's API. While Lekto is in beta, every
-change of the API raises its version, and the integration speaks exactly one; from 1.0 on, an
-integration also works with a Lekto that only added to the API. When they do not fit, the
-integration reports it under **Settings → System → Repairs**, naming the entry and both versions:
-
-- **"Lekto (lekto.example.com): update the integration"**: Lekto speaks a newer API. Update the
-  integration in the Marketplace.
-- **"Lekto (lekto.example.com): update Lekto"**: Lekto speaks an older API. Update Lekto where it
-  runs.
-- **"Lekto (lekto.example.com): unreadable API version"**: Lekto names a version the integration
-  cannot read. Update both to their newest releases.
+The integration works with Lekto 0.19.0 or newer ([supported versions](supported.md)). With an
+older Lekto it reports **"Lekto (lekto.example.com): update Lekto"** under **Settings → System →
+Repairs**, naming the entry, the Lekto it reached and the one it needs. Update Lekto where it runs.
 
 The integration goes on as far as it can read Lekto's answers. An older Lekto may lack what the
 integration reads, such as a newer field of the inbox's numbers: then the entry does not set up,
 shows why under **Settings → Devices & services**, and tries again by itself until Lekto is
-updated.
+updated. An action that needs a newer Lekto fails with "Lekto is too old for this", naming the
+Lekto it needs.
 
-The repair cannot be fixed from Home Assistant; it goes once the two fit and the entry sets up
-again. Updating the integration restarts Home Assistant; after an update of Lekto the entry sets
-itself up again when the token has `system:read` or when it had not set up, else reload it under
-**Settings → Devices & services**.
+The repair cannot be fixed from Home Assistant; it goes once Lekto is new enough and the entry
+sets up again. After an update of Lekto the entry sets itself up again when the token has
+`system:read` or when it had not set up, else reload it under **Settings → Devices & services**.
+
+A Lekto newer than the integration knows raises no repair: the integration works as far as it
+knows Lekto, and a newer release of it may use more.
 
 ## A new address
 

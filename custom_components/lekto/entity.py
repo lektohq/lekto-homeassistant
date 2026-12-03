@@ -21,7 +21,6 @@ class LektoEntity(Entity):
             identifiers={(DOMAIN, coordinator.instance_id)},
             name="Lekto",
             manufacturer="LektoHQ",
-            model=coordinator.api_version,
             entry_type=DeviceEntryType.SERVICE,
             sw_version=coordinator.lekto_version,
             configuration_url=coordinator.config_entry.data[CONF_URL],

@@ -2,7 +2,12 @@
 
 from typing import Final
 
+from pylekto import APIS
+
 DOMAIN: Final = "lekto"
+
+# The oldest Lekto the integration runs with: the release of the oldest API pylekto speaks.
+MINIMUM_LEKTO: Final = min(APIS.values(), key=lambda version: tuple(map(int, version.split("."))))
 
 # The household's numbers are the least the integration does; everything else is optional.
 REQUIRED_RIGHTS: Final = frozenset({"admin:count_all", "documents:count"})

@@ -17,7 +17,7 @@ from pylekto import (
 from pylekto.models import Problem
 from pytest_homeassistant.common import async_fire_time_changed
 
-from custom_components.lekto.const import DOMAIN
+from custom_components.lekto.const import DOMAIN, MINIMUM_LEKTO
 
 from . import setup_integration
 from .const import NEW_URL, TOKEN, me
@@ -71,7 +71,7 @@ async def test_setup_and_unload(
         ),
         (
             LektoResponseError("no instance_id"),
-            (ConfigEntryState.SETUP_ERROR, "unsupported", None),
+            (ConfigEntryState.SETUP_ERROR, "unsupported", {"minimum": MINIMUM_LEKTO}),
         ),
         (
             LektoConnectionError("refused"),

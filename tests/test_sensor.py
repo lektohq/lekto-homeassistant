@@ -85,7 +85,7 @@ async def test_sensors(
     assert device is not None
     assert device.name == "Lekto"
     assert device.manufacturer == "LektoHQ"
-    assert device.model == "0.15"
+    assert device.model is None  # the version of the API stays among machines
     assert device.entry_type is dr.DeviceEntryType.SERVICE
     assert device.sw_version == "0.19.0"
     assert device.configuration_url == URL

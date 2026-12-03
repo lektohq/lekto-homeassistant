@@ -15,6 +15,7 @@ from pylekto import (
     LektoForbiddenError,
     LektoRateLimitError,
     LektoServerError,
+    LektoUnsupportedError,
 )
 
 from .capabilities import Capability, capabilities, missing_rights
@@ -138,7 +139,7 @@ class LektoCoordinator(DataUpdateCoordinator[LektoData]):
                 await self.reload_if_rights_changed()
             raise UpdateFailed(
                 translation_domain=DOMAIN,
-                translation_key="update_failed",
+                translation_key=too_old_or(err, "update_failed"),
                 translation_placeholders={"error": str(err)},
                 retry_after=self._wait(err),
             ) from err
@@ -173,6 +174,11 @@ class LektoCoordinator(DataUpdateCoordinator[LektoData]):
             self.client.version.get(),
         )
         return LektoDiagnostics(jobs=jobs, search=search, classifier=classifier, version=version)
+
+
+def too_old_or(err: LektoError, key: str) -> str:
+    """Name a request the connected Lekto does not take yet apart: updating Lekto fixes it."""
+    return "lekto_too_old" if isinstance(err, LektoUnsupportedError) else key
 
 
 async def _unless_missing[T](request: Awaitable[T]) -> T | None:

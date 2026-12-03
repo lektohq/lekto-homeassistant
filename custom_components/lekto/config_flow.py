@@ -25,7 +25,14 @@ from pylekto import LektoError
 
 from . import connect_error, create_client
 from .capabilities import Capability, missing_rights, rights_text
-from .const import CONF_CAPABILITIES, CONF_EVENT_FIELDS, DOMAIN, EVENT_FIELDS, REQUIRED_RIGHTS
+from .const import (
+    CONF_CAPABILITIES,
+    CONF_EVENT_FIELDS,
+    DOMAIN,
+    EVENT_FIELDS,
+    MINIMUM_LEKTO,
+    REQUIRED_RIGHTS,
+)
 from .names import FIELD_KINDS, NEEDS
 
 if TYPE_CHECKING:
@@ -51,6 +58,7 @@ TOKEN_SCHEMA = probatio.Schema(_TOKEN)
 PLACEHOLDERS = {
     "rights": rights_text(REQUIRED_RIGHTS),
     "example_url": "https://lekto.example.com",
+    "minimum": MINIMUM_LEKTO,
 }
 
 

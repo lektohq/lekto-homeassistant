@@ -26,13 +26,12 @@ talks to Lekto's REST API in the local network through
 - **Document event** when a document comes in, is filed or needs a look, for automations
 - **Actions**: upload a file, fetch the mailboxes now, count and list documents
 - **Update entity** that shows when a new release of Lekto is out
-- **Repairs** when the token loses a right or Lekto and the integration speak different API
-  versions
+- **Repairs** when the token loses a right or Lekto is too old for the integration
 
 ## Requirements
 
 - Home Assistant 2026.11 or newer
-- Lekto 0.19.0 (its API 0.15), reachable from Home Assistant
+- Lekto 0.19.0 or newer, reachable from Home Assistant
 - An admin account in Lekto, to make the API token
 
 ## Installation
