@@ -76,8 +76,9 @@ fails on a tag.
   `LektoCoordinatorEntity`; what `system:read` opens is read through `LektoData.system`.
 - What stands in two places is held equal by a test: `services.yaml` and the selectors' texts
   with the schemas and constants of `services.py`, `ENTITY_KEYS` with the sensors.
-- Not in the Marketplace's catalog (`hacs/default`) and no `hacs/action` in CI until Tobi says so
-  (`.knowledge/open/homeassistant-default-catalog.md`); users add the repository themselves.
+- Not in the Marketplace's catalog (`hacs/default`) and no `hacs/action` in CI; Tobi takes care of
+  both himself (`.knowledge/decisions/2026-11-19-homeassistant-repo.md`, 4 and 12); users add the
+  repository themselves.
 - Ruff (`select = ["ALL"]`) and mypy (`strict`) report nothing on new or changed code.
 - No suppressions (`# noqa`, `# type: ignore` and the like): fix the cause. Only `# noqa: F401` on
   a re-export in an `__init__.py` is allowed without asking.
