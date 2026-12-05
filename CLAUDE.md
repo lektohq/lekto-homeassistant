@@ -49,7 +49,8 @@ fails on a tag.
 ## Rules
 
 - The integration talks to Lekto only through pylekto; no HTTP of its own. `manifest.json` pins
-  pylekto exactly (`pylekto==0.16.0`), as Home Assistant requires; Renovate raises it.
+  pylekto exactly (`pylekto==0.17.1`), as Home Assistant requires, and the dev group of
+  `pyproject.toml` the same, so the tests run what users get; Renovate raises it.
 - The integration runs with every Lekto from `MINIMUM_LEKTO` on (`const.py`: the release of the
   oldest API the pinned pylekto speaks, `pylekto.APIS`;
   `.knowledge/decisions/2026-12-03-client-compatibility.md`). A repair comes only for an older
@@ -82,8 +83,9 @@ fails on a tag.
 - Ruff (`select = ["ALL"]`) and mypy (`strict`) report nothing on new or changed code.
 - No suppressions (`# noqa`, `# type: ignore` and the like): fix the cause. Only `# noqa: F401` on
   a re-export in an `__init__.py` is allowed without asking.
-- Dependencies in `pyproject.toml` state lower bounds only; `uv.lock` pins the development
-  environment. New dependencies need agreement first.
+- Dependencies in `pyproject.toml` state lower bounds only, except pylekto (pinned as in
+  `manifest.json`); `uv.lock` pins the development environment. New dependencies need
+  agreement first.
 - This repository will be public: every value in code, tests, fixtures, commits and pull requests
   is made up. No real names, companies, IBANs, addresses, numbers, hosts or tokens.
 - Comments explain *why* (constraints, surprises, workarounds), never *what*; one short line or
