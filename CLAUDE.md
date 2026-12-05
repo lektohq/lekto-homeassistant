@@ -60,6 +60,10 @@ fails on a tag.
   "Lekto X or newer"; a test keeps it equal to `MINIMUM_LEKTO`.
 - Home Assistant comes with `pytest-homeassistant`, one package per Home Assistant release, which
   pins `homeassistant` exactly; Renovate raises it together with the image of hassfest.
+- The minimum Home Assistant stays as it is until Tobi raises it; `hacs.json` is its one source,
+  and a test ties the README, `docs/installation.md`, `.github/release-drafter.yml` and the lower
+  bound in `pyproject.toml` to it. CI tests twice: against `uv.lock` (the newest release) and, in
+  `tests-minimum`, against the minimum of `hacs.json`.
 - The integration aims at the highest tier of Home Assistant's quality scale (Platinum);
   `quality_scale.yaml` holds the state of every rule. Nobody else checks the tier: a rule is
   `done` only with the code, the tests and the documentation it asks for. mypy runs with what
