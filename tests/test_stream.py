@@ -115,6 +115,32 @@ async def test_reconnect(
     assert await hass.config_entries.async_unload(config_entry.entry_id)
 
 
+async def test_second_loss_logged(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A stream lost again after it came back is logged again, and so is its return."""
+    lekto.events.listen.side_effect = streams(
+        LektoConnectionError("refused"), [LektoConnectionError("broken off")], []
+    )
+
+    with (
+        caplog.at_level(logging.INFO, "custom_components.lekto.stream"),
+        patch("custom_components.lekto.stream.sleep", AsyncMock()),
+    ):
+        await _set_up(hass, config_entry)
+
+    assert _logged(caplog) == [
+        "Lost the event stream: refused",
+        "The event stream is back",
+        "Lost the event stream: broken off",
+        "The event stream is back",
+    ]
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
 @pytest.mark.parametrize(
     "loss",
     [
