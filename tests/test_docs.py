@@ -51,3 +51,19 @@ def test_examples_name_english_ids() -> None:
     }
     assert named
     assert named <= table()["en"]
+
+
+@pytest.mark.parametrize("page", [p for p in PAGES if p.name != "sensors.md"], ids=lambda p: p.name)
+def test_pages_with_ids_point_to_the_table(page: Path) -> None:
+    """A page that names an id says where to look up one's own, the table of sensors.md."""
+    text = page.read_text()
+
+    if ENTITY_ID.search(TABLE_ROW.sub("", text)):
+        assert "sensors.md#entity-ids" in text
+
+
+def test_sensors_page_holds_the_entity_ids_section() -> None:
+    """The anchor the pages point to exists."""
+    text = (ROOT / "docs" / "sensors.md").read_text()
+
+    assert re.search(r"^#+ Entity ids$", text, re.MULTILINE)
