@@ -17,7 +17,7 @@ from pytest_homeassistant.components.repairs import (
     start_repair_fix_flow,
 )
 
-from custom_components.lekto.capabilities import ENTITY_KEYS, Capability
+from custom_components.lekto.capabilities import ENTITY_KEYS, RIGHTS, Capability
 from custom_components.lekto.const import CONF_CAPABILITIES, DOMAIN
 from custom_components.lekto.repairs import async_create_fix_flow
 from custom_components.lekto.sensor import SENSORS
@@ -313,11 +313,41 @@ async def test_stream_refused_after_lost_right(hass: HomeAssistant, lekto: Magic
     assert ir.async_get(hass).async_get_issue(DOMAIN, f"{entry.entry_id}_events_lost")
 
 
-def test_entity_keys() -> None:
+def test_rights() -> None:
+    """Each capability needs every right Lekto asks for its requests, all users' documents too."""
+    assert {
+        Capability.DIAGNOSTICS: {"system:read"},
+        Capability.EVENTS: {"documents:read", "admin:documents_all"},
+        Capability.NAMES: {"master_data:read"},
+        Capability.SPACES: {"spaces:read", "admin:documents_all"},
+        Capability.UPLOAD: {"documents:upload"},
+        Capability.MAIL: {"system:read", "system:write", "admin:mailboxes"},
+        Capability.DOCUMENTS: {"documents:read", "admin:documents_all"},
+    } == RIGHTS
+
+
+@pytest.mark.parametrize(
+    "capability", [None, *ENTITY_KEYS], ids=lambda capability: capability or "none"
+)
+async def test_entity_keys(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    entity_registry: er.EntityRegistry,
+    capability: Capability | None,
+) -> None:
     """The repair removes exactly the entities each capability brings."""
-    sensors = {d.key for d in SENSORS if d.capability is Capability.DIAGNOSTICS}
-    assert sensors | {"update"} == ENTITY_KEYS[Capability.DIAGNOSTICS]
-    assert ENTITY_KEYS[Capability.EVENTS] == {"document"}
+    rights = MINIMAL if capability is None else [*MINIMAL, *RIGHTS[capability]]
+    _rights(lekto, rights)
+    entry = _entry()
+
+    await setup_integration(hass, entry)
+
+    keys = {
+        registered.unique_id.removeprefix(f"{INSTANCE_ID}_")
+        for registered in er.async_entries_for_config_entry(entity_registry, entry.entry_id)
+    }
+    always = {d.key for d in SENSORS if d.capability is None}
+    assert keys - always == (set() if capability is None else ENTITY_KEYS[capability])
 
 
 async def test_repair_after_rights_came_back(
