@@ -396,3 +396,37 @@ def test_system_needs_the_right() -> None:
 
     with pytest.raises(RuntimeError, match="system:read"):
         assert data.system
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default", "loaded")
+async def test_services_not_logged_while_lekto_is_down(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A proxy that answers 502 to everything says nothing of the search index or classifier."""
+    down = LektoServerError(Problem(title="Bad Gateway", status=502))
+    requests = [
+        lekto.inbox.summary,
+        lekto.documents.count,
+        lekto.health.get,
+        lekto.jobs.summary,
+        lekto.search.status,
+        lekto.classifier.status,
+        lekto.version.get,
+    ]
+
+    with caplog.at_level(logging.INFO, "custom_components.lekto"):
+        for request in requests:
+            request.side_effect = down
+        await next_update(hass, freezer)
+        for request in requests:
+            request.side_effect = None
+        await next_update(hass, freezer)
+
+    assert not [
+        record.getMessage()
+        for record in caplog.records
+        if "search index" in record.getMessage() or "classifier" in record.getMessage()
+    ]

@@ -42,6 +42,8 @@ _LOGGER = logging.getLogger(__name__)
 
 UPDATE_INTERVAL: Final = timedelta(seconds=60)
 
+SERVICES: Final = ("search index", "classifier")
+
 type LektoConfigEntry = ConfigEntry[LektoCoordinator]
 
 
@@ -129,7 +131,7 @@ class LektoCoordinator(DataUpdateCoordinator[LektoData]):
     async def _async_update_data(self) -> LektoData:
         """Fetch the inbox's summary, the count of documents and the state of the services."""
         try:
-            inbox, count, health, diagnostics = await asyncio.gather(
+            inbox, count, health, (diagnostics, silent) = await asyncio.gather(
                 self.client.inbox.summary(all_users=True),
                 self.client.documents.count(all_users=True),
                 self.client.health.get(),
@@ -148,6 +150,7 @@ class LektoCoordinator(DataUpdateCoordinator[LektoData]):
                 translation_placeholders={"error": str(err)},
                 retry_after=self._wait(err),
             ) from err
+        self._log_services(silent)
         # An updated Lekto may speak another API: set up again. So do replicas that take turns.
         before = self.data.diagnostics if self.data else None
         if (
@@ -171,34 +174,53 @@ class LektoCoordinator(DataUpdateCoordinator[LektoData]):
         # At setup the wait only delays the next try; later it stands in place of the interval.
         return wait if not self.data or wait > UPDATE_INTERVAL.total_seconds() else None
 
-    async def _diagnostics(self) -> LektoDiagnostics | None:
-        """Fetch the state of the jobs, the services and the versions, if the token may."""
+    async def _diagnostics(self) -> tuple[LektoDiagnostics | None, dict[str, LektoServerError]]:
+        """Fetch the state of the jobs, the services and the versions, if the token may.
+
+        The services that did not answer come with their error, as the log waits for the rest.
+        """
         if Capability.DIAGNOSTICS not in self.capabilities:
-            return None
+            return None, {}
         jobs, search, classifier, version = await asyncio.gather(
             self.client.jobs.summary(),
-            self._unless_missing("search index", self.client.search.status()),
-            self._unless_missing("classifier", self.client.classifier.status()),
+            self._unless_missing(self.client.search.status()),
+            self._unless_missing(self.client.classifier.status()),
             self.client.version.get(),
         )
-        return LektoDiagnostics(jobs=jobs, search=search, classifier=classifier, version=version)
+        silent = {
+            service: answer
+            for service, answer in zip(SERVICES, (search, classifier), strict=True)
+            if isinstance(answer, LektoServerError)
+        }
+        diagnostics = LektoDiagnostics(
+            jobs=jobs,
+            search=None if isinstance(search, LektoServerError) else search,
+            classifier=None if isinstance(classifier, LektoServerError) else classifier,
+            version=version,
+        )
+        return diagnostics, silent
 
-    async def _unless_missing[T](self, service: str, request: Awaitable[T]) -> T | None:
-        """Lekto runs without a search index or a classifier, and answers 503 for them then.
-
-        Its sensor alone turns unavailable: the log says why once, and once when it is back.
-        """
+    async def _unless_missing[T](self, request: Awaitable[T]) -> T | LektoServerError:
+        """Lekto runs without a search index or a classifier, and answers 503 for them then."""
         try:
-            answer = await request
+            return await request
         except LektoServerError as err:
-            if service not in self._missing:
-                self._missing.add(service)
-                _LOGGER.info("Lekto's %s does not answer: %s", service, err)
-            return None
-        if service in self._missing:
-            self._missing.discard(service)
-            _LOGGER.info("Lekto's %s answers again", service)
-        return answer
+            return err
+
+    def _log_services(self, silent: dict[str, LektoServerError]) -> None:
+        """Say once that a service stopped answering, and once that it is back.
+
+        Only a fetch that worked as a whole says so: while Lekto is down as a whole, Home
+        Assistant's own line is the one.
+        """
+        for service in SERVICES:
+            if (err := silent.get(service)) is not None:
+                if service not in self._missing:
+                    self._missing.add(service)
+                    _LOGGER.info("Lekto's %s does not answer: %s", service, err)
+            elif service in self._missing:
+                self._missing.discard(service)
+                _LOGGER.info("Lekto's %s answers again", service)
 
 
 def too_old_or(err: LektoError, key: str) -> str:
