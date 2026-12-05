@@ -158,11 +158,16 @@ async def _upload(call: ServiceCall) -> ServiceResponse:
     coordinator = _coordinator(call, Capability.UPLOAD)
     try:
         media = await async_resolve_media(call.hass, call.data[CONF_FILE]["media_content_id"], None)
-    # Home Assistant's local media asserts that a file's name tells its type.
-    except (MediaSourceError, AssertionError) as err:
+    except MediaSourceError as err:
         raise ServiceValidationError(
             translation_domain=DOMAIN,
             translation_key="not_a_local_file",
+        ) from err
+    # Home Assistant's local media asserts that a file's name tells its type.
+    except AssertionError as err:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="file_without_type",
         ) from err
     if media.path is None:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="not_a_local_file")

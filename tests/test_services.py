@@ -433,7 +433,7 @@ async def test_upload_from_media_folder(
             file=FILE | {"media_content_id": "media-source://media_source/local/scan"},
         )
 
-    assert raised.value.translation_key == "not_a_local_file"
+    assert raised.value.translation_key == "file_without_type"
 
 
 async def test_upload_unresolvable(hass: HomeAssistant, loaded: MockConfigEntry) -> None:

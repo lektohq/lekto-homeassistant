@@ -170,6 +170,9 @@
     "file_refused": {
       "message": "Lekto refused the file: {error}"
     },
+    "file_without_type": {
+      "message": "Home Assistant passes on only a file whose name ends in its type's extension, such as .pdf."
+    },
     "invalid_auth": {
       "message": "Lekto does not accept the token: it is unknown, expired or revoked."
     },
