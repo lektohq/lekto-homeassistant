@@ -78,6 +78,7 @@ ALL_TAGS = {
 }
 # Every text that names rights, and the capabilities whose rights it names.
 RIGHTS_IN_TEXTS = {
+    "issues.lekto_older.description": {Capability.DIAGNOSTICS},
     "options.abort.no_events": {Capability.EVENTS},
     "options.step.init.data_description.event_fields": {Capability.NAMES, Capability.SPACES},
     **{
