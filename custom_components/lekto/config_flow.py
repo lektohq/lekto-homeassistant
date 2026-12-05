@@ -2,7 +2,7 @@
 
 import logging
 from typing import TYPE_CHECKING, Any, override
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 
 import probatio
 from homeassistant.config_entries import (
@@ -169,8 +169,19 @@ def _host(url: str) -> str:
 
 
 def _trimmed(url: str) -> str:
-    """Return an address as the client takes it: no blanks around it, no slash at its end."""
-    return url.strip().rstrip("/")
+    """Return an address as the client takes it: no blanks, no page of the web interface."""
+    url = url.strip()
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        # An address that cannot be read fails when connecting, with its own error.
+        return url.rstrip("/")
+    segments = parts.path.split("/")
+    # A copy from the address bar leads into the web interface, which answers any path below it.
+    if "ui" in segments:
+        path = "/".join(segments[: len(segments) - 1 - segments[::-1].index("ui")])
+        url = urlunsplit(parts._replace(path=path, query="", fragment=""))
+    return url.rstrip("/")
 
 
 class LektoOptionsFlow(OptionsFlow):

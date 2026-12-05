@@ -37,7 +37,7 @@ Go to **Settings → Devices & services**, select **Add integration** and choose
 
 | Parameter | Meaning |
 | --- | --- |
-| **URL** | The address of Lekto's web interface, such as `https://lekto.example.com` |
+| **URL** | The address of Lekto's web interface, such as `https://lekto.example.com`; one copied from the address bar may stay as it is, the part from `/ui` on is left out |
 | **API token** | The token from above (`lekto_…`) |
 | **Verify SSL certificate** | On by default; turn it off only for a self-signed certificate |
 

@@ -85,6 +85,32 @@ async def test_user_title(hass: HomeAssistant, url: str, title: str) -> None:
 
 
 @pytest.mark.parametrize(
+    ("url", "address"),
+    [
+        (f"{URL}/ui/inbox", URL),
+        (f"{URL}/ui/", URL),
+        (f"{URL}/ui/documents/12345?q=Muster#top", URL),
+        ("https://lekto.example.com/lekto/ui/inbox", "https://lekto.example.com/lekto"),
+        ("https://lekto.example.com/ui/lekto/ui/inbox", "https://lekto.example.com/ui/lekto"),
+        ("https://lekto.example.com/uix/inbox", "https://lekto.example.com/uix/inbox"),
+    ],
+)
+async def test_user_web_interface_address(
+    hass: HomeAssistant, lekto_class: MagicMock, url: str, address: str
+) -> None:
+    """An address copied from the web interface keeps only the path before its last ``ui``."""
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], ENTRY_DATA | {CONF_URL: url}
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_URL] == address
+    assert lekto_class.call_args.args == (address, TOKEN)
+
+
+@pytest.mark.parametrize(
     "url", ["https://jane@lekto.example.com", "https://jane:madeup@lekto.example.com/"]
 )
 async def test_user_address_with_user(
@@ -405,6 +431,23 @@ async def test_reconfigure(
     assert result["reason"] == "reconfigure_successful"
     assert config_entry.data == ENTRY_DATA | {CONF_URL: NEW_URL, CONF_VERIFY_SSL: False}
     assert len(hass.config_entries.async_entries(DOMAIN)) == 1
+    assert lekto_class.call_args.args == (NEW_URL, TOKEN)
+
+
+async def test_reconfigure_web_interface_address(
+    hass: HomeAssistant, lekto_class: MagicMock, config_entry: MockConfigEntry
+) -> None:
+    """A new address copied from the web interface is saved without the path from ``ui`` on."""
+    config_entry.add_to_hass(hass)
+    result = await config_entry.start_reconfigure_flow(hass)
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_URL: f" {NEW_URL}/ui/inbox ", CONF_VERIFY_SSL: True}
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert config_entry.data == ENTRY_DATA | {CONF_URL: NEW_URL}
     assert lekto_class.call_args.args == (NEW_URL, TOKEN)
 
 
