@@ -128,6 +128,25 @@ async def test_lekto_updated(
     reload.assert_called_once_with(config_entry.entry_id)
 
 
+async def test_replicas_reload_once(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Two replicas of different versions that take turns set the entry up again only once."""
+    await setup_integration(hass, config_entry)
+
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        for lekto_version in ["0.19.2", "0.19.1", "0.19.2"]:
+            lekto.version.get.return_value = version(
+                lekto_version=lekto_version, latest=None, update_available=False
+            )
+            await _next_update(hass, freezer)
+
+    reload.assert_called_once_with(config_entry.entry_id)
+
+
 async def test_other_version_than_at_setup(
     hass: HomeAssistant,
     lekto: MagicMock,

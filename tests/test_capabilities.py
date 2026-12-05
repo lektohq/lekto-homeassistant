@@ -68,6 +68,21 @@ async def test_minimal(hass: HomeAssistant, lekto: MagicMock) -> None:
     lekto.search.status.assert_not_called()
     lekto.classifier.status.assert_not_called()
     assert entry.data[CONF_CAPABILITIES] == []
+    # What the token never had, it did not lose: no repair.
+    assert [issue for domain, issue in ir.async_get(hass).issues if domain == DOMAIN] == []
+
+
+@pytest.mark.parametrize(("rights", "fetched"), [(FULL, 1), (MINIMAL, 0)], ids=["names", "none"])
+async def test_names_at_setup(
+    hass: HomeAssistant, lekto: MagicMock, rights: list[str], fetched: int
+) -> None:
+    """The names the token may list are fetched at setup, before the first event needs them."""
+    _rights(lekto, rights)
+
+    await setup_integration(hass, _entry())
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert lekto.contacts.list.await_count == fetched
 
 
 @pytest.mark.stream
@@ -131,6 +146,19 @@ async def test_refused_without_lost_right(
     state = hass.states.get("sensor.lekto_inbox_open")
     assert state is not None
     assert state.state == "unavailable"
+
+
+async def test_minimal_loses_required(hass: HomeAssistant, lekto: MagicMock) -> None:
+    """A token with only the required rights that loses one sets the entry up again."""
+    _rights(lekto, MINIMAL)
+    entry = _entry()
+    await setup_integration(hass, entry)
+    lekto.auth.me.return_value = me(rights=["documents:count"])
+
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        await entry.runtime_data.reload_if_rights_changed()
+
+    reload.assert_called_once_with(entry.entry_id)
 
 
 async def test_rights_unknown(
