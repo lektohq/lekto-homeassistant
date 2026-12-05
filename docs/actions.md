@@ -11,7 +11,7 @@ Uploads a file from Home Assistant's media to Lekto, which processes it like any
 | Field | Required | Meaning |
 | --- | --- | --- |
 | `config_entry_id` | yes | The Lekto instance |
-| `file` | yes | A PDF, a JPEG, PNG or TIFF image, or a mail (`.eml`) from Home Assistant's media, such as the folder `media` |
+| `file` | yes | A PDF, a JPEG, PNG or TIFF image, or a mail (`.eml`) from Home Assistant's media, such as the folder `media`; Home Assistant takes only a file whose name ends in its type's extension |
 | `name` | no | The name Lekto keeps; the file's own name if empty. Without an extension it gets the file's |
 | `space` | no | The name of the space the document goes to; the token user's personal space if empty. Needs `spaces:read` with `admin:documents_all` |
 

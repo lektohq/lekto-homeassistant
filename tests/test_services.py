@@ -374,6 +374,28 @@ async def test_upload_refused(
     assert raised.value.translation_placeholders == {"error": str(error)}
 
 
+async def test_upload_from_media_folder(
+    hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry, tmp_path: Path
+) -> None:
+    """A file in Home Assistant's own media goes; one whose name tells no type is refused."""
+    hass.config.media_dirs = {"local": str(tmp_path)}
+    for name in ("bill.pdf", "scan"):
+        await hass.async_add_executor_job((tmp_path / name).write_bytes, b"%PDF-1.7 made up")
+    assert await setup_integration(hass, config_entry)
+
+    await _call(hass, config_entry, "upload", file=FILE)
+    lekto.documents.upload.assert_awaited_once_with(b"%PDF-1.7 made up", "bill.pdf", space_id=None)
+    with pytest.raises(ServiceValidationError) as raised:
+        await _call(
+            hass,
+            config_entry,
+            "upload",
+            file=FILE | {"media_content_id": "media-source://media_source/local/scan"},
+        )
+
+    assert raised.value.translation_key == "not_a_local_file"
+
+
 async def test_upload_unresolvable(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
     """Media Home Assistant cannot resolve is refused."""
     with (
