@@ -62,14 +62,18 @@ settings stay.
 
 ## A right gone
 
-When the token loses an optional right, the integration sets itself up again without what that
-right opened, and reports it under **Settings → System → Repairs**, for example "Lekto
-(lekto.example.com): diagnostic entities off", with the entry's name in brackets. The repair
-offers two ways out:
+When the token loses a right that opens entities (`system:read` for the diagnostic entities, the
+rights of the document event), the integration sets itself up again without them, and reports it
+under **Settings → System → Repairs**, for example "Lekto (lekto.example.com): diagnostic entities
+off", with the entry's name in brackets. The repair offers two ways out:
 
 - **Enter a new token** that has the right again; the entities come back.
 - **Remove the entities** that the right opened. The repair does not come back; a later token
   with the right brings them back.
+
+The other optional rights open no entities, so losing one raises no repair and sets nothing up
+again: the action that needs the right fails with a message that names it. After you change the
+token's rights in Lekto, reload the entry, as described above.
 
 ## An older Lekto
 

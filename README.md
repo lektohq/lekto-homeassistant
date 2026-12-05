@@ -26,7 +26,8 @@ talks to Lekto's REST API in the local network through
 - **Document event** when a document comes in, is filed or needs a look, for automations
 - **Actions**: upload a file, fetch the mailboxes now, count and list documents
 - **Update entity** that shows when a new release of Lekto is out
-- **Repairs** when the token loses a right or Lekto is too old for the integration
+- **Repairs** when the token loses a right that opens entities (`system:read`, the document
+  event's rights) or Lekto is too old for the integration
 
 ## Requirements
 
