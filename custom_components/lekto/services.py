@@ -1,5 +1,6 @@
 """The actions of the Lekto integration: upload, fetch the mailboxes, count and list documents."""
 
+from http import HTTPStatus
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -18,7 +19,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import service
 from homeassistant.helpers.os_error import os_read_error
 from homeassistant.helpers.selector import MediaSelector
-from pylekto import LektoConflictError, LektoError, LektoValidationError
+from pylekto import LektoApiError, LektoConflictError, LektoError
 
 from .capabilities import RIGHTS, Capability, rights_text
 from .const import DOMAIN, LANES
@@ -58,6 +59,14 @@ MAX_LIMIT = 50
 
 # Only what Lekto processes is offered, so the picker shows no file Lekto would refuse.
 ACCEPT = ["application/pdf", "image/jpeg", "image/png", "image/tiff", "message/rfc822"]
+# A file Lekto refuses for its content, type or size is the caller's to change, not a failure.
+FILE_REFUSED = frozenset(
+    {
+        HTTPStatus.UNPROCESSABLE_CONTENT,
+        HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
+        HTTPStatus.CONTENT_TOO_LARGE,
+    }
+)
 
 UPLOAD_SCHEMA = probatio.Schema(
     {
@@ -178,7 +187,9 @@ async def _upload(call: ServiceCall) -> ServiceResponse:
             translation_key="already_in_lekto" if existing else "already_in_lekto_unreadable",
             translation_placeholders={"document_id": str(existing)} if existing else None,
         ) from err
-    except LektoValidationError as err:
+    except LektoApiError as err:
+        if err.status not in FILE_REFUSED:
+            raise _failed(err) from err
         raise ServiceValidationError(
             translation_domain=DOMAIN,
             translation_key="file_refused",

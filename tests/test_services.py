@@ -14,8 +14,10 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.setup import async_setup_component
 from homeassistant.util.yaml import load_yaml_dict
 from pylekto import (
+    LektoApiError,
     LektoConflictError,
     LektoConnectionError,
+    LektoServerError,
     LektoUnsupportedError,
     LektoValidationError,
 )
@@ -175,15 +177,24 @@ async def test_upload_already_in_lekto(
 
 
 @pytest.mark.usefixtures("media")
+@pytest.mark.parametrize(
+    "error",
+    [
+        LektoConnectionError("refused"),
+        LektoServerError(Problem(title="Internal Server Error", status=500)),
+    ],
+    ids=["unreachable", "failing"],
+)
 async def test_upload_failed(
-    hass: HomeAssistant, lekto: MagicMock, loaded: MockConfigEntry
+    hass: HomeAssistant, lekto: MagicMock, loaded: MockConfigEntry, error: Exception
 ) -> None:
-    """Lekto not answering fails the action."""
-    lekto.documents.upload.side_effect = LektoConnectionError("refused")
+    """Lekto not answering, or failing itself, fails the action."""
+    lekto.documents.upload.side_effect = error
 
     with pytest.raises(HomeAssistantError) as raised:
         await _call(hass, loaded, "upload", file=FILE)
 
+    assert type(raised.value) is HomeAssistantError
     assert raised.value.translation_key == "action_failed"
 
 
@@ -340,18 +351,27 @@ async def test_upload_already_in_unreadable(
 
 
 @pytest.mark.usefixtures("media")
+@pytest.mark.parametrize(
+    "error",
+    [
+        LektoValidationError(Problem(title="Unprocessable Content", status=422)),
+        LektoApiError(Problem(title="Unsupported Media Type", status=415)),
+        LektoApiError(Problem(title="Content Too Large", status=413)),
+    ],
+    ids=["content", "type", "size"],
+)
 async def test_upload_refused(
-    hass: HomeAssistant, lekto: MagicMock, loaded: MockConfigEntry
+    hass: HomeAssistant, lekto: MagicMock, loaded: MockConfigEntry, error: LektoApiError
 ) -> None:
-    """A file Lekto refuses is the user's to change."""
-    lekto.documents.upload.side_effect = LektoValidationError(
-        Problem(title="Unprocessable", status=422)
-    )
+    """A file Lekto refuses for its content, type or size is the user's to change."""
+    lekto.documents.upload.side_effect = error
 
-    with pytest.raises(ServiceValidationError) as raised:
+    with pytest.raises(HomeAssistantError) as raised:
         await _call(hass, loaded, "upload", file=FILE)
 
+    assert type(raised.value) is ServiceValidationError
     assert raised.value.translation_key == "file_refused"
+    assert raised.value.translation_placeholders == {"error": str(error)}
 
 
 async def test_upload_unresolvable(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
