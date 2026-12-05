@@ -17,7 +17,10 @@ PINNED = re.compile(r"[^@\s]+@[0-9a-f]{40}")
 VERSION = re.compile(r"\s+#\s*v\d+(?:\.\d+){0,2}\s*")
 IMAGE = re.compile(r"^\s*(?:[A-Z_]*IMAGE|image):\s*(\S+)\s*$")
 PINNED_IMAGE = re.compile(r"[^@:\s]+(?::\d+)?[^@\s]*:[^@\s]+@sha256:[0-9a-f]{64}")
-CHECKOUT = re.compile(r"^(\s*)-\s+uses:\s*actions/checkout@")
+CHECKOUT = re.compile(r"^(\s*)(-\s+)?uses:\s*actions/checkout@")
+DASH = re.compile(r"^(\s*)-\s")
+# An image named in a command: a registry path, as `docker run` takes it.
+REGISTRY_IMAGE = re.compile(r"(?:ghcr\.io|docker\.io|quay\.io|gcr\.io)/[^\s\"']+")
 
 
 def uses() -> list[tuple[str, str, str]]:
@@ -28,6 +31,17 @@ def uses() -> list[tuple[str, str, str]]:
             match = USES.match(line)
             if match is not None:
                 found.append((f"{workflow.name}:{number}", match.group(1), match.group(2)))
+    return found
+
+
+def unpinned_images(lines: list[str]) -> list[int]:
+    """The numbers of the lines that name an image in a command without tag and digest."""
+    found = []
+    for number, line in enumerate(lines, 1):
+        if line.lstrip().startswith("#") or IMAGE.match(line):
+            continue
+        if any(not PINNED_IMAGE.fullmatch(image) for image in REGISTRY_IMAGE.findall(line)):
+            found.append(number)
     return found
 
 
@@ -42,24 +56,43 @@ def images() -> list[tuple[str, str]]:
     return found
 
 
+def _indent(line: str) -> int:
+    return len(line) - len(line.lstrip())
+
+
+def checkouts_keeping_the_token_in(lines: list[str]) -> list[int]:
+    """The numbers of the checkouts among `lines` without `persist-credentials: false` in their step."""
+    found = []
+    for number, line in enumerate(lines):
+        match = CHECKOUT.match(line)
+        if match is None:
+            continue
+        start = number
+        # A `uses:` below a `- name:` belongs to the step that the dash above it opens.
+        while match[2] is None and not (
+            DASH.match(lines[start]) and _indent(lines[start]) < _indent(line)
+        ):
+            start -= 1
+        # The step ends at the next line that is no deeper than its dash.
+        step = [lines[start].strip()]
+        for following in lines[start + 1 :]:
+            if following.strip() and _indent(following) <= _indent(lines[start]):
+                break
+            step.append(following.strip())
+        if "persist-credentials: false" not in step:
+            found.append(number + 1)
+    return found
+
+
 def checkouts_keeping_the_token() -> list[str]:
     """Every checkout of the workflows without `persist-credentials: false` in its own step."""
-    found = []
-    for workflow in sorted(WORKFLOWS.glob("*.y*ml")):
-        lines = workflow.read_text(encoding="utf-8").splitlines()
-        for number, line in enumerate(lines):
-            match = CHECKOUT.match(line)
-            if match is None:
-                continue
-            # The step ends at the next line that is no deeper than the dash of its `uses:`.
-            step = []
-            for following in lines[number + 1 :]:
-                if following.strip() and len(following) - len(following.lstrip()) <= len(match[1]):
-                    break
-                step.append(following.strip())
-            if "persist-credentials: false" not in step:
-                found.append(f"{workflow.name}:{number + 1}")
-    return found
+    return [
+        f"{workflow.name}:{number}"
+        for workflow in sorted(WORKFLOWS.glob("*.y*ml"))
+        for number in checkouts_keeping_the_token_in(
+            workflow.read_text(encoding="utf-8").splitlines()
+        )
+    ]
 
 
 class PinnedActionsTest(unittest.TestCase):
@@ -112,6 +145,46 @@ class PinnedActionsTest(unittest.TestCase):
 
     def test_no_checkout_keeps_the_token(self) -> None:
         self.assertEqual(checkouts_keeping_the_token(), [])
+
+    def test_a_checkout_keeps_the_token_in_each_form_of_its_step(self) -> None:
+        use = "actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0"
+        safe = "        with:\n          persist-credentials: false"
+        named = f"      - name: Check out\n        uses: {use}"
+        for step, keeps in [
+            (f"      - uses: {use}", True),
+            (f"      - uses: {use}\n        with:\n          ref: x", True),
+            (f"      - uses: {use}\n{safe}", False),
+            (named, True),
+            (f"{named}\n{safe}", False),
+            (f"{named}\n      - name: Other\n{safe}", True),
+        ]:
+            lines = ["steps:", *step.splitlines()]
+            self.assertEqual(bool(checkouts_keeping_the_token_in(lines)), keeps, step)
+
+    def test_an_image_in_a_command_has_its_tag_and_digest(self) -> None:
+        digest = "sha256:" + "0123456789abcdef" * 4
+        for line, unpinned in [
+            (
+                f'      - run: docker run --rm "ghcr.io/home-assistant/hassfest:2026.11.0@{digest}"',
+                False,
+            ),
+            ("      - run: docker run --rm ghcr.io/home-assistant/hassfest:latest", True),
+            (f"      - run: docker run --rm ghcr.io/home-assistant/hassfest@{digest}", True),
+            ('      - run: docker run --rm "$HASSFEST_IMAGE"', False),
+            ("      # renovate: datasource=docker depName=ghcr.io/home-assistant/hassfest", False),
+            ("      HASSFEST_IMAGE: ghcr.io/home-assistant/hassfest:latest", False),
+        ]:
+            self.assertEqual(bool(unpinned_images([line])), unpinned, line)
+
+    def test_no_command_names_an_unpinned_image(self) -> None:
+        self.assertEqual(
+            [
+                f"{workflow.name}:{number}"
+                for workflow in sorted(WORKFLOWS.glob("*.y*ml"))
+                for number in unpinned_images(workflow.read_text(encoding="utf-8").splitlines())
+            ],
+            [],
+        )
 
 
 if __name__ == "__main__":
