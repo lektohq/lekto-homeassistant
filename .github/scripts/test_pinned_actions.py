@@ -15,13 +15,14 @@ WORKFLOWS = Path(__file__).resolve().parents[1] / "workflows"
 USES = re.compile(r"^\s*(?:-\s+)?uses:\s*(\S+)(.*)$")
 PINNED = re.compile(r"[^@\s]+@[0-9a-f]{40}")
 VERSION = re.compile(r"\s+#\s*v\d+(?:\.\d+){0,2}\s*")
-IMAGE = re.compile(r"^\s*(?:[A-Z_]*IMAGE|image|container):\s*(\S+)\s*$")
+IMAGE = re.compile(r"^\s*(?:[A-Z_]*IMAGE|image|container):\s*(\S+)\s*(?:#.*)?$")
 PINNED_IMAGE = re.compile(r"[^@:\s]+(?::\d+)?[^@\s]*:[^@\s]+@sha256:[0-9a-f]{64}")
 CHECKOUT = re.compile(r"^(\s*)(-\s+)?uses:\s*actions/checkout@")
 DASH = re.compile(r"^(\s*)-\s")
 # A command that takes an image, which then comes from a variable or is pinned, whatever its registry.
-COMMAND = re.compile(r"\bdocker\s+(?:run|pull|create)\b")
+COMMAND = re.compile(r"\bdocker\s+(?:(?:container|image)\s+)?(?:run|pull|create)\b")
 VARIABLE = re.compile(r"\$\{?[A-Za-z_]*IMAGE\}?")
+SEPARATOR = re.compile(r"&&|\|\||;|\|")
 REGISTRY_IMAGE = re.compile(r"(?:ghcr\.io|docker\.io|quay\.io|gcr\.io)/[^\s\"']+")
 
 
@@ -36,16 +37,21 @@ def uses() -> list[tuple[str, str, str]]:
     return found
 
 
+def _names_pinned_image(command: str) -> bool:
+    """Whether a word of one command is a variable of an image or an image with its digest."""
+    words = [word.strip("\"'") for word in command.split()]
+    return any(VARIABLE.fullmatch(word) or PINNED_IMAGE.fullmatch(word) for word in words)
+
+
 def unpinned_images(lines: list[str]) -> list[int]:
     """The numbers of the lines that name an image in a command without tag and digest."""
     found = []
     for number, line in enumerate(lines, 1):
         if line.lstrip().startswith("#") or IMAGE.match(line):
             continue
-        words = [word.strip("\"'") for word in line.split()]
-        if any(not PINNED_IMAGE.fullmatch(image) for image in REGISTRY_IMAGE.findall(line)) or (
-            COMMAND.search(line)
-            and not any(VARIABLE.fullmatch(word) or PINNED_IMAGE.fullmatch(word) for word in words)
+        if any(not PINNED_IMAGE.fullmatch(image) for image in REGISTRY_IMAGE.findall(line)) or any(
+            COMMAND.search(command) and not _names_pinned_image(command)
+            for command in SEPARATOR.split(line)
         ):
             found.append(number)
     return found
@@ -179,6 +185,16 @@ class PinnedActionsTest(unittest.TestCase):
             ("      - run: docker run --rm alpine:3.20 true", True),
             ("      - run: docker run --rm mcr.microsoft.com/devcontainers/python:3.14", True),
             ("      - run: docker pull alpine", True),
+            ("      - run: docker container run --rm alpine:3.20 true", True),
+            ("      - run: docker image pull alpine:3.20", True),
+            (
+                '      - run: docker pull "$HASSFEST_IMAGE" && docker run --rm alpine:3.20 true',
+                True,
+            ),
+            (
+                '      - run: docker pull "$HASSFEST_IMAGE" && docker run --rm "$HASSFEST_IMAGE"',
+                False,
+            ),
             ("      - run: docker create ${HASSFEST_IMAGE}", False),
             (f"      - run: docker run --rm ghcr.io/home-assistant/hassfest@{digest}", True),
             ('      - run: docker run --rm "$HASSFEST_IMAGE"', False),
@@ -192,6 +208,9 @@ class PinnedActionsTest(unittest.TestCase):
         for line, pinned in [
             (f"    container: python:3.14-slim@{digest}", True),
             ("    container: python:3.14-slim", False),
+            (f"    container: python:3.14-slim@{digest} # raised by hand", True),
+            ("    container: python:3.14-slim # raised by hand", False),
+            ("      image: python:3.14-slim # raised by hand", False),
         ]:
             match = IMAGE.match(line)
             assert match is not None
