@@ -35,6 +35,7 @@ jobs:
           # event and an immediate read can see none. A failure sticks to the commit, so wait
           # for the labels before calling the pull request unlabelled.
           matched=""
+          count=0
           for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
             if ! labels="$(gh api "repos/${PR_REPO}/pulls/${PR_NUMBER}" --jq '.labels[].name')"; then
               labels=""
@@ -45,6 +46,7 @@ jobs:
               for valid in $VALID_LABELS; do
                 if [ "$label" = "$valid" ]; then
                   matched="${matched:+$matched, }$label"
+                  count=$((count + 1))
                 fi
               done
             done <<< "$labels"
@@ -61,6 +63,12 @@ jobs:
 
           if [ -z "$matched" ]; then
             echo "::error title=Missing label::This pull request needs one of these labels: ${VALID_LABELS}"
+            exit 1
+          fi
+
+          # The version bump follows the labels, so two of them make it a matter of chance.
+          if [ "$count" -gt 1 ]; then
+            echo "::error title=Too many labels::This pull request needs exactly one category label, it has ${count}: ${matched}"
             exit 1
           fi
 
