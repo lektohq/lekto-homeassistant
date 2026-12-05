@@ -437,6 +437,14 @@ async def test_reconfigure(
     placeholders = result["description_placeholders"]
     assert placeholders is not None
     assert placeholders["name"] == "Lekto"
+    # The form comes filled with what the entry holds, so only the change needs typing.
+    assert result["data_schema"] is not None
+    suggested = {
+        str(key): key.description["suggested_value"]
+        for key in result["data_schema"].schema
+        if key.description
+    }
+    assert suggested == {CONF_URL: URL, CONF_VERIFY_SSL: True}
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_URL: f"{NEW_URL}/", CONF_VERIFY_SSL: False}
