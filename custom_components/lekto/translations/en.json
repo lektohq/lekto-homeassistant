@@ -399,7 +399,7 @@
         },
         "fields": {
           "name": "Fields",
-          "description": "What each document carries beside its id, title, date and link. Contact, type and tags need master_data:read, space needs spaces:read; without the right the field is empty."
+          "description": "What each document carries beside its id, title, date and link. Contact, type and tags need master_data:read, space needs spaces:read with admin:documents_all; without the right the field is empty."
         }
       }
     },
@@ -421,7 +421,7 @@
         },
         "space": {
           "name": "Space",
-          "description": "The name of the space the document goes to, a personal space by its user's name; the token user's personal space if empty."
+          "description": "The name of the space the document goes to, a personal space by its user's name; the token user's personal space if empty. Needs spaces:read with admin:documents_all."
         }
       }
     }

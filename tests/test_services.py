@@ -1,6 +1,7 @@
 """The actions: upload a file, fetch the mailboxes, count and list documents."""
 
 import json
+import re
 from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -23,6 +24,7 @@ from pylekto import (
 )
 from pylekto.models import Problem, TagOut
 
+from custom_components.lekto.capabilities import RIGHTS, Capability
 from custom_components.lekto.const import DOMAIN, EVENT_FIELDS
 from custom_components.lekto.services import (
     ACCEPT,
@@ -71,6 +73,22 @@ ALL_TAGS = {
     "en": "Only documents with all of these tags",
     "de": "Nur Dokumente mit allen diesen Tags",
 }
+# Every text that names rights, and the capabilities whose rights it names.
+RIGHTS_IN_TEXTS = {
+    "options.abort.no_events": {Capability.EVENTS},
+    "options.step.init.data_description.event_fields": {Capability.NAMES, Capability.SPACES},
+    **{
+        f"services.{action}.fields.{field}.description": {Capability.NAMES}
+        for action in ("count", "list_documents")
+        for field in ("contact", "document_type", "tag")
+    },
+    **{
+        f"services.{action}.fields.space.description": {Capability.SPACES}
+        for action in ("count", "list_documents", "upload")
+    },
+    "services.list_documents.fields.fields.description": {Capability.NAMES, Capability.SPACES},
+}
+RIGHT = re.compile(r"\b[a-z_]+:[a-z_]+\b")
 MEDIA_ID = "media-source://media_source/local/bill.pdf"
 FILE = {"media_content_id": MEDIA_ID, "media_content_type": "application/pdf"}
 
@@ -774,4 +792,26 @@ def test_selectors_translated(language: str) -> None:
         "document_fields": LIST_FIELDS,
         "event_fields": list(EVENT_FIELDS),
         "lane": LANE_FILTERS,
+    }
+
+
+def _texts(texts: dict[str, Any], path: str = "") -> Iterator[tuple[str, str]]:
+    for key, value in texts.items():
+        if isinstance(value, dict):
+            yield from _texts(value, f"{path}{key}.")
+        else:
+            yield f"{path}{key}", value
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_rights_in_texts(language: str) -> None:
+    """Every right a text names is one of what its capabilities need, and none is missing."""
+    path = INTEGRATION / "translations" / f"{language}.json"
+    texts = json.loads(path.read_text(encoding="utf-8"))
+
+    named = {key: set(rights) for key, text in _texts(texts) if (rights := RIGHT.findall(text))}
+
+    assert named == {
+        key: set().union(*(RIGHTS[capability] for capability in capabilities))
+        for key, capabilities in RIGHTS_IN_TEXTS.items()
     }

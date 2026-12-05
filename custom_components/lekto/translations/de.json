@@ -399,7 +399,7 @@
         },
         "fields": {
           "name": "Felder",
-          "description": "Was jedes Dokument neben ID, Titel, Datum und Link mitbringt. Kontakt, Typ und Tags brauchen master_data:read, Space braucht spaces:read; ohne das Recht bleibt das Feld leer."
+          "description": "Was jedes Dokument neben ID, Titel, Datum und Link mitbringt. Kontakt, Typ und Tags brauchen master_data:read, Space braucht spaces:read mit admin:documents_all; ohne das Recht bleibt das Feld leer."
         }
       }
     },
@@ -421,7 +421,7 @@
         },
         "space": {
           "name": "Space",
-          "description": "Der Name des Space, in den das Dokument geht, ein persönlicher Space über den Namen seines Nutzers; leer: der persönliche Space des Token-Nutzers."
+          "description": "Der Name des Space, in den das Dokument geht, ein persönlicher Space über den Namen seines Nutzers; leer: der persönliche Space des Token-Nutzers. Braucht spaces:read mit admin:documents_all."
         }
       }
     }
