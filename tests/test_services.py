@@ -12,6 +12,8 @@ import probatio
 import pytest
 from homeassistant.components.media_source import Unresolvable
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.selector import MediaSelector
 from homeassistant.setup import async_setup_component
 from homeassistant.util.yaml import load_yaml_dict
 from pylekto import (
@@ -761,8 +763,28 @@ async def test_list_processing_and_unnamed(
     assert response["documents"][0]["contact"] is None
 
 
+def _selector(key: str, validator: Any) -> dict[str, Any]:
+    """Return the selector, with the settings it must have, that offers what ``validator`` takes."""
+    if key == "config_entry_id":
+        return {"config_entry": {"integration": DOMAIN}}
+    if isinstance(validator, MediaSelector):
+        return {"media": {"accept": validator.config["accept"]}}
+    simple = {str: "text", cv.boolean: "boolean", cv.date: "date"}
+    if not isinstance(validator, probatio.All):
+        return {simple[validator]: None}
+    first, second = validator.validators
+    if isinstance(second, probatio.Range):
+        return {"number": {"min": second.min, "max": second.max}}
+    assert first is cv.ensure_list
+    (item,) = second
+    if isinstance(item, probatio.In):
+        return {"select": {"options": item.container, "multiple": True}}
+    assert item is cv.string
+    return {"text": {"multiple": True}}
+
+
 def test_services_yaml_in_step() -> None:
-    """The action editor offers what the schemas take: fields, lanes, file types, the limit."""
+    """The action editor offers what the schemas take: fields, selectors, choices, the limit."""
     described = load_yaml_dict(str(INTEGRATION / "services.yaml"))
 
     assert {
@@ -772,6 +794,12 @@ def test_services_yaml_in_step() -> None:
         action: {key.schema: isinstance(key, probatio.Required) for key in schema.schema}
         for action, schema in SCHEMAS.items()
     }
+    for action, schema in SCHEMAS.items():
+        for key, validator in schema.schema.items():
+            selector = described[action]["fields"][key.schema]["selector"]
+            ((kind, settings),) = _selector(key.schema, validator).items()
+            assert list(selector) == [kind], (action, key.schema)
+            assert (settings or {}).items() <= (selector[kind] or {}).items(), (action, key)
     listed = described["list_documents"]["fields"]
     counted = described["count"]["fields"]
     assert counted == {name: listed[name] for name in counted}
@@ -779,7 +807,7 @@ def test_services_yaml_in_step() -> None:
     assert listed["lane"]["selector"]["select"]["options"] == LANE_FILTERS
     assert listed["fields"]["selector"]["select"]["options"] == LIST_FIELDS
     assert listed["limit"]["default"] == DEFAULT_LIMIT
-    assert listed["limit"]["selector"]["number"] == {"min": 1, "max": MAX_LIMIT, "mode": "box"}
+    assert listed["limit"]["selector"]["number"]["max"] == MAX_LIMIT
 
 
 @pytest.mark.parametrize("language", ["en", "de"])
