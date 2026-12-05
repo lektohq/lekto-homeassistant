@@ -9,7 +9,8 @@
       "invalid_auth": "Lekto nimmt das Token nicht an: Es ist unbekannt, abgelaufen oder widerrufen.",
       "missing_rights": "Dem Token fehlen Rechte. Nötig sind {rights}.",
       "unknown": "Unerwarteter Fehler.",
-      "unsupported": "Der Server antwortet nicht wie Lekto: Die Adresse führt woandershin, oder Lekto ist zu alt für diese Integration, die Lekto {minimum} oder neuer braucht."
+      "unsupported": "Der Server antwortet nicht wie Lekto: Die Adresse führt woandershin, oder Lekto ist zu alt für diese Integration, die Lekto {minimum} oder neuer braucht.",
+      "url_with_user": "Die Adresse enthält einen Benutzer oder ein Passwort, die Lekto statt des Tokens bekäme. Die Adresse ohne beides eintragen."
     },
     "step": {
       "reauth_confirm": {
@@ -189,6 +190,9 @@
     },
     "update_failed": {
       "message": "Abruf der Zahlen von Lekto fehlgeschlagen: {error}"
+    },
+    "url_with_user": {
+      "message": "Die Adresse enthält einen Benutzer oder ein Passwort, die Lekto statt des Tokens bekäme. Den Eintrag mit der Adresse ohne beides neu konfigurieren."
     },
     "wrong_instance": {
       "message": "Die Adresse führt zu einer anderen Lekto-Instanz als der eingerichteten. Den Eintrag mit der richtigen Adresse neu konfigurieren."

@@ -5,7 +5,8 @@
 | Message | Cause and fix |
 | --- | --- |
 | Failed to connect to Lekto | Home Assistant cannot reach the address: check the URL (with `https://` or `http://` and the port), that Lekto runs, and the certificate; for a self-signed one, turn off **Verify SSL certificate** |
-| Lekto does not accept the token | The token is unknown, expired or revoked: make a new one in Lekto |
+| The address carries a user or a password | Enter the address without them, such as `https://lekto.example.com`: the token alone signs in. An entry set up with such an address before fails with this message; **Reconfigure** it |
+| Lekto does not accept the token | The token is unknown, expired or revoked: make a new one in Lekto. Or it was not copied whole (a blank inside it, a character other than ASCII): copy it again |
 | The token lacks rights | The token misses `documents:count` or `admin:count_all`; the token's user must be an active admin ([setup](setup.md#the-api-token)) |
 | The server does not answer as Lekto does | The address leads to something else: check it. Or Lekto is too old for this integration: update Lekto ([supported versions](supported.md)) |
 | Failed to fetch the numbers from Lekto: Lekto's answer to GET /api/v1/inbox/summary is no InboxSummaryOut | Lekto is older than this integration and lacks what it reads; a repair says "update Lekto". Update Lekto; the entry then sets up by itself ([an older Lekto](setup.md#an-older-lekto)) |

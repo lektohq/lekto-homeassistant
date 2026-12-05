@@ -1,10 +1,11 @@
 """Fixtures of the integration's tests: Lekto's answers from files instead of a Lekto."""
 
 import asyncio
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from unittest.mock import AsyncMock, MagicMock, create_autospec, patch
 
 import pytest
+from pylekto import LektoClient
 from pylekto.resources.auth import AuthResource
 from pylekto.resources.documents import DocumentsResource
 from pylekto.resources.events import EventsResource
@@ -80,9 +81,19 @@ async def quiet_stream(
 
 @pytest.fixture
 def lekto_class() -> Iterator[MagicMock]:
-    """Replace pylekto's client class with one whose clients answer from the fixtures."""
+    """Replace pylekto's client class with one whose clients answer from the fixtures.
+
+    pylekto's own client is built first, so that what it refuses (an address with a user, a
+    token no header carries) reaches the integration as it would.
+    """
     with patch("custom_components.lekto.LektoClient", autospec=True) as client_class:
-        client = client_class.return_value
+        client: MagicMock = client_class.return_value
+
+        def build(url: str, token: str, **options: Any) -> MagicMock:
+            LektoClient(url, token, **options)
+            return client
+
+        client_class.side_effect = build
         client.connect.return_value = me()
         client.auth = create_autospec(AuthResource, instance=True)
         client.auth.me.return_value = me()

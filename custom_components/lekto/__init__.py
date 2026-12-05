@@ -2,6 +2,7 @@
 
 import warnings
 from typing import TYPE_CHECKING, Any, Final
+from urllib.parse import urlsplit
 
 from homeassistant.const import CONF_API_TOKEN, CONF_URL, CONF_VERIFY_SSL, Platform
 from homeassistant.exceptions import (
@@ -65,6 +66,16 @@ def create_client(hass: HomeAssistant, data: Mapping[str, Any]) -> LektoClient:
     )
 
 
+def carries_user(url: str) -> bool:
+    """Whether an address names a user or a password, which httpx2 sends in place of the token."""
+    try:
+        netloc = urlsplit(url).netloc
+    except ValueError:
+        # An address that cannot be read fails when connecting, with its own error.
+        return False
+    return "@" in netloc
+
+
 def connect_error(err: LektoError) -> str:
     """Name why connecting failed: the key of the flows' error and of the setup's message."""
     if isinstance(err, LektoAuthenticationError):
@@ -88,7 +99,16 @@ def _setup_placeholders(key: str) -> dict[str, str] | None:
 
 async def async_setup_entry(hass: HomeAssistant, entry: LektoConfigEntry) -> None:
     """Connect to Lekto and check that the token still fits the entry."""
-    client = create_client(hass, entry.data)
+    # An entry made before the flows refused such an address may still hold one.
+    if carries_user(entry.data[CONF_URL]):
+        raise ConfigEntryError(translation_domain=DOMAIN, translation_key="url_with_user")
+    try:
+        client = create_client(hass, entry.data)
+    except ValueError as err:
+        # What pylekto refuses beside such an address is a token no header carries.
+        raise ConfigEntryAuthFailed(
+            translation_domain=DOMAIN, translation_key="invalid_auth"
+        ) from err
     try:
         me = await client.connect()
     except LektoError as err:

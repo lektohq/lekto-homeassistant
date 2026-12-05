@@ -9,7 +9,8 @@
       "invalid_auth": "Lekto does not accept the token: it is unknown, expired or revoked.",
       "missing_rights": "The token lacks rights. It needs {rights}.",
       "unknown": "Unexpected error.",
-      "unsupported": "The server does not answer as Lekto does: the address leads elsewhere, or Lekto is too old for this integration, which needs Lekto {minimum} or newer."
+      "unsupported": "The server does not answer as Lekto does: the address leads elsewhere, or Lekto is too old for this integration, which needs Lekto {minimum} or newer.",
+      "url_with_user": "The address carries a user or a password, which Lekto would get in place of the token. Enter the address without them."
     },
     "step": {
       "reauth_confirm": {
@@ -189,6 +190,9 @@
     },
     "update_failed": {
       "message": "Failed to fetch the numbers from Lekto: {error}"
+    },
+    "url_with_user": {
+      "message": "The address carries a user or a password, which Lekto would get in place of the token. Reconfigure the entry with the address without them."
     },
     "wrong_instance": {
       "message": "The address leads to another Lekto instance than the one set up. Reconfigure the entry with the right address."

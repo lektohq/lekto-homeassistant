@@ -23,7 +23,7 @@ from homeassistant.helpers.selector import (
 )
 from pylekto import LektoError
 
-from . import connect_error, create_client
+from . import carries_user, connect_error, create_client
 from .capabilities import Capability, missing_rights, rights_text
 from .const import (
     CONF_CAPABILITIES,
@@ -80,7 +80,8 @@ class LektoConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             user_input[CONF_URL] = _trimmed(user_input[CONF_URL])
-            if not (errors := await self._check(user_input)):
+            user_input[CONF_API_TOKEN] = user_input[CONF_API_TOKEN].strip()
+            if not (errors := _address_errors(user_input) or await self._check(user_input)):
                 return self.async_create_entry(title=_host(user_input[CONF_URL]), data=user_input)
         return self.async_show_form(
             step_id="user",
@@ -100,6 +101,7 @@ class LektoConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             entry = self._get_reauth_entry()
+            user_input[CONF_API_TOKEN] = user_input[CONF_API_TOKEN].strip()
             if not (errors := await self._check({**entry.data, **user_input})):
                 return self.async_update_reload_and_abort(entry, data_updates=user_input)
         return self.async_show_form(
@@ -117,7 +119,10 @@ class LektoConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             user_input[CONF_URL] = _trimmed(user_input[CONF_URL])
-            if not (errors := await self._check({**entry.data, **user_input})):
+            if not (
+                errors := _address_errors(user_input)
+                or await self._check({**entry.data, **user_input})
+            ):
                 return self.async_update_reload_and_abort(entry, data_updates=user_input)
         return self.async_show_form(
             step_id="reconfigure",
@@ -133,7 +138,11 @@ class LektoConfigFlow(ConfigFlow, domain=DOMAIN):
 
         The instance comes before the rights: a wrong one ends the flow whatever its token may do.
         """
-        client = create_client(self.hass, data)
+        try:
+            client = create_client(self.hass, data)
+        except ValueError:
+            # The address is checked before; what pylekto refuses then is a token no header carries.
+            return {CONF_API_TOKEN: "invalid_auth"}
         try:
             me = await client.connect()
         except LektoError as err:
@@ -149,9 +158,14 @@ class LektoConfigFlow(ConfigFlow, domain=DOMAIN):
         return {"base": "missing_rights"} if missing_rights(me.rights) else {}
 
 
+def _address_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    """Refuse an address with a user or a password before anything is sent to it."""
+    return {CONF_URL: "url_with_user"} if carries_user(data[CONF_URL]) else {}
+
+
 def _host(url: str) -> str:
     """Name an entry by where its instance lives, so that two instances can be told apart."""
-    return urlsplit(url).netloc.rpartition("@")[2]
+    return urlsplit(url).netloc
 
 
 def _trimmed(url: str) -> str:

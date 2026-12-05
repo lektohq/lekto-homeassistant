@@ -5,7 +5,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
-from homeassistant.const import CONF_URL, CONF_VERIFY_SSL
+from homeassistant.const import CONF_API_TOKEN, CONF_URL, CONF_VERIFY_SSL
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError
 from homeassistant.loader import async_get_integration
 from pylekto import (
     LektoAuthenticationError,
@@ -15,12 +16,12 @@ from pylekto import (
     LektoResponseError,
 )
 from pylekto.models import Problem
-from pytest_homeassistant.common import async_fire_time_changed
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.lekto.const import DOMAIN, MINIMUM_LEKTO
 
 from . import setup_integration
-from .const import NEW_URL, TOKEN, me
+from .const import ENTRY_DATA, INSTANCE_ID, NEW_URL, TOKEN, URL, me
 
 if TYPE_CHECKING:
     from unittest.mock import MagicMock
@@ -28,7 +29,6 @@ if TYPE_CHECKING:
     from freezegun.api import FrozenDateTimeFactory
     from homeassistant.core import HomeAssistant
     from pylekto.models import Me
-    from pytest_homeassistant.common import MockConfigEntry
 
 
 async def test_integration(hass: HomeAssistant) -> None:
@@ -174,6 +174,61 @@ async def test_reconfigure_repairs_wrong_instance(
     assert reloaded is not None
     assert reloaded.state is ConfigEntryState.LOADED
     assert lekto_class.call_args.args == (NEW_URL, TOKEN)
+
+
+async def test_setup_address_with_user(
+    hass: HomeAssistant, lekto_class: MagicMock, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An entry whose address names a user fails as a wrong address and sends nothing."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Lekto",
+        unique_id=INSTANCE_ID,
+        data=ENTRY_DATA | {CONF_URL: "https://jane:madeup@lekto.example.com"},
+    )
+
+    await setup_integration(hass, entry)
+
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert entry.error_reason_translation_key == "url_with_user"
+    lekto_class.assert_not_called()
+    assert {type(record.exc_info[1]) for record in caplog.records if record.exc_info} == {
+        ConfigEntryError
+    }
+
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_URL: URL, CONF_VERIFY_SSL: True}
+    )
+    await hass.async_block_till_done()
+
+    assert result["reason"] == "reconfigure_successful"
+    reloaded = hass.config_entries.async_get_entry(entry.entry_id)
+    assert reloaded is not None
+    assert reloaded.state is ConfigEntryState.LOADED
+
+
+async def test_setup_token_refused(
+    hass: HomeAssistant, lekto: MagicMock, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An entry whose token no header carries fails as a refused token and asks for a new one."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Lekto",
+        unique_id=INSTANCE_ID,
+        data=ENTRY_DATA | {CONF_API_TOKEN: "lekto_madeup TokenForTests"},
+    )
+
+    await setup_integration(hass, entry)
+
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert entry.error_reason_translation_key == "invalid_auth"
+    lekto.connect.assert_not_awaited()
+    assert {type(record.exc_info[1]) for record in caplog.records if record.exc_info} <= {
+        ConfigEntryAuthFailed
+    }
+    flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    assert [flow["context"]["source"] for flow in flows] == [SOURCE_REAUTH]
 
 
 async def test_setup_rate_limited(
