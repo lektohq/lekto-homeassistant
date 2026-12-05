@@ -1,5 +1,6 @@
 """The capabilities: what the token's rights allow, and what happens when it loses one."""
 
+import asyncio
 from typing import TYPE_CHECKING
 from unittest.mock import patch
 
@@ -29,6 +30,7 @@ if TYPE_CHECKING:
 
     from freezegun.api import FrozenDateTimeFactory
     from homeassistant.core import HomeAssistant
+    from pylekto.models import Me
     from pytest_homeassistant.typing import ClientSessionGenerator
 
 MINIMAL = ["admin:count_all", "documents:count"]
@@ -360,11 +362,39 @@ async def test_one_reload(hass: HomeAssistant, lekto: MagicMock) -> None:
     entry = _entry()
     await setup_integration(hass, entry)
     coordinator = entry.runtime_data
-    answer_as(lekto, rights=WITHOUT_SYSTEM)
+
+    async def answer() -> Me:
+        # The second refusal comes while Lekto still answers the first.
+        await asyncio.sleep(0)
+        return me(rights=WITHOUT_SYSTEM)
+
+    lekto.auth.me.side_effect = answer
 
     with patch.object(hass.config_entries, "async_schedule_reload") as reload:
-        await coordinator.reload_if_rights_changed()
+        await asyncio.gather(
+            coordinator.reload_if_rights_changed(), coordinator.reload_if_rights_changed()
+        )
         await coordinator.reload_if_rights_changed()
 
     reload.assert_called_once_with(entry.entry_id)
     assert lekto.auth.me.await_count == 1
+
+
+@pytest.mark.parametrize(
+    "answer", [me(), LektoConnectionError("refused")], ids=["same rights", "no answer"]
+)
+async def test_reload_after_check_without_change(
+    hass: HomeAssistant, lekto: MagicMock, answer: Me | Exception
+) -> None:
+    """A refusal that changed nothing leaves the next one free to set the entry up again."""
+    entry = _entry()
+    await setup_integration(hass, entry)
+    coordinator = entry.runtime_data
+    lekto.auth.me.side_effect = [answer, me(rights=WITHOUT_SYSTEM)]
+
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        await coordinator.reload_if_rights_changed()
+        reload.assert_not_called()
+        await coordinator.reload_if_rights_changed()
+
+    reload.assert_called_once_with(entry.entry_id)

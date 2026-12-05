@@ -112,13 +112,17 @@ class LektoCoordinator(DataUpdateCoordinator[LektoData]):
         # The stream and the numbers may both be refused at once; one reload is enough.
         if self._reloading:
             return
+        # Set before asking: the second refusal comes while Lekto still answers the first.
+        self._reloading = True
         try:
             me = await self.client.auth.me()
         except LektoError:
+            self._reloading = False
             return
         if missing_rights(me.rights) or capabilities(me.rights) != self.capabilities:
-            self._reloading = True
             self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
+        else:
+            self._reloading = False
 
     @override
     async def _async_update_data(self) -> LektoData:
