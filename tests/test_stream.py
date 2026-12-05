@@ -1,6 +1,8 @@
 """The event stream: events pass on, the numbers follow, the stream comes back."""
 
+import asyncio
 import logging
+from contextlib import suppress
 from typing import TYPE_CHECKING, Any
 from unittest.mock import AsyncMock, patch
 
@@ -275,4 +277,65 @@ async def test_rate_limited(
         await _set_up(hass, config_entry)
 
     assert [call.args[0] for call in sleep.await_args_list] == [waited]
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def _flows_after_numbers(hass: HomeAssistant, entry: MockConfigEntry, within: float) -> bool:
+    """Fetch the numbers and say whether the stream flows again ``within`` seconds."""
+    flows = asyncio.Event()
+
+    @callback
+    def note() -> None:
+        flows.set()
+
+    async_dispatcher_connect(hass, connection_signal(entry), note)
+    await entry.runtime_data.async_refresh()
+    # The stream is a background task, which Home Assistant's waiting leaves out.
+    with suppress(TimeoutError):
+        async with asyncio.timeout(within):
+            await flows.wait()
+    return flows.is_set()
+
+
+async def test_numbers_end_the_wait(
+    hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry
+) -> None:
+    """Numbers fetched while the stream is lost show Lekto answers: the stream tries at once."""
+    lekto.events.listen.side_effect = streams(LektoConnectionError("refused"), [])
+
+    with patch("custom_components.lekto.stream.sleep", lambda _: asyncio.Event().wait()):
+        await _set_up(hass, config_entry)
+        assert not config_entry.runtime_data.stream.connected
+
+        assert await _flows_after_numbers(hass, config_entry, within=1)
+
+    assert lekto.events.listen.call_count == 2
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    ("loss", "numbers"),
+    [
+        (LektoConnectionError("refused"), LektoConnectionError("refused")),
+        (LektoRateLimitError(Problem(title="Too Many Requests", status=429), 42.0), None),
+    ],
+    ids=["numbers fail", "Lekto asked to wait"],
+)
+async def test_wait_not_ended(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    config_entry: MockConfigEntry,
+    loss: LektoError,
+    numbers: LektoError | None,
+) -> None:
+    """Numbers that fail end no wait, and numbers that come end no wait Lekto asked for."""
+    lekto.events.listen.side_effect = streams(loss, [])
+
+    with patch("custom_components.lekto.stream.sleep", lambda _: asyncio.Event().wait()):
+        await _set_up(hass, config_entry)
+        lekto.inbox.summary.side_effect = numbers
+
+        assert not await _flows_after_numbers(hass, config_entry, within=0.1)
+
+    assert lekto.events.listen.call_count == 1
     assert await hass.config_entries.async_unload(config_entry.entry_id)

@@ -33,9 +33,13 @@
   stream; the log says "Lost the event stream" once, with the reason, and "The event stream is
   back" once it flows again. The integration connects again by itself: five seconds after a stream
   that flowed for a while, twice as long after each try that fails or breaks off at once, up to
-  five minutes, and longer when Lekto asks it to, a day at most. If it comes and goes, a firewall
-  or proxy between Home Assistant and Lekto cuts long connections; if it stays unavailable while
-  the sensors work, a proxy holds the stream back instead of passing it on as it comes.
+  five minutes, and longer when Lekto asks it to, a day at most. When the sensors' numbers come
+  while it waits, it tries at once, unless Lekto asked it to wait. So after Lekto was down, for an
+  update or a restart, the event comes back with the sensors, up to a minute after Lekto; Lekto
+  does not send the events of that time again, so they do not fire. If it comes and goes, a
+  firewall or proxy between Home Assistant and Lekto cuts long connections; if it stays
+  unavailable while the sensors work, a proxy holds the stream back instead of passing it on as it
+  comes.
 - **An automation misses a document event.** Let its trigger skip only changes from
   `unavailable`, not from `unknown` ([document event](events.md)).
 - **An action fails with "lacks the rights".** Each action needs rights of its own

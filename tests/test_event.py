@@ -206,8 +206,10 @@ async def test_event_taken_before_a_loss(
         states.append(state.state)
 
     lekto.documents.get.side_effect = get
+    # The numbers the event fetches end the wait; the next try fails as well.
     lekto.events.listen.side_effect = streams(
-        [event("document.received"), LektoConnectionError("broken off")]
+        [event("document.received"), LektoConnectionError("broken off")],
+        LektoConnectionError("refused"),
     )
     async_track_state_change_event(hass, ENTITY_ID, changed)
 
@@ -236,8 +238,10 @@ async def test_event_that_fails_is_no_longer_taken(
         raise RuntimeError(message)
 
     lekto.documents.get.side_effect = get
+    # The numbers the event fetches end the wait; the next try fails as well.
     lekto.events.listen.side_effect = streams(
-        [event("document.received"), LektoConnectionError("broken off")]
+        [event("document.received"), LektoConnectionError("broken off")],
+        LektoConnectionError("refused"),
     )
 
     with patch("custom_components.lekto.stream.sleep", lambda _: asyncio.Event().wait()):
@@ -270,8 +274,10 @@ async def test_event_after_a_reload_while_lost(
         assert new is not None
         changes.append((old.state if old else None, new.state))
 
+    # The numbers the event fetches end the wait; the next try fails as well.
     lekto.events.listen.side_effect = streams(
         [event("document.received"), LektoConnectionError("broken off")],
+        LektoConnectionError("refused"),
         [event("document.filed")],
     )
 
