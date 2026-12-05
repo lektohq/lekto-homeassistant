@@ -86,7 +86,8 @@ Lists the household's documents that match the filters, newest first by when the
 | `fields` | What each document carries beside `id`, `title`, `date` and `url`: `lane` (empty while Lekto processes the document), `contact`, `document_type`, `tags` (these three need `master_data:read`), `space` (needs `spaces:read` with `admin:documents_all`) |
 
 The response holds `documents`, newest first. A name is empty when the token lacks its right or
-Lekto cannot give it at the moment; a filter by name fails then.
+Lekto has not given the names yet and cannot at the moment; a filter by name fails then. Names
+Lekto gave once stay in use while it cannot give them again.
 
 ```yaml
 action: lekto.list_documents

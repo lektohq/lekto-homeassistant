@@ -137,12 +137,14 @@ class LektoNames:
                 try:
                     items: Sequence[_Named] = await self._lists()[kind]()
                 except LektoError as err:
+                    # The names known from before stay better than none.
                     self._failed[kind] = (monotonic(), err)
-                    raise
-                self._names[kind] = {item.id: _label(item) for item in items}
-                self._fetched[kind] = monotonic()
-                self._failed.pop(kind, None)
-                _LOGGER.debug("Fetched %d names of kind %s", len(items), kind)
+                    _LOGGER.debug("Could not fetch the names of kind %s again: %s", kind, err)
+                else:
+                    self._names[kind] = {item.id: _label(item) for item in items}
+                    self._fetched[kind] = monotonic()
+                    self._failed.pop(kind, None)
+                    _LOGGER.debug("Fetched %d names of kind %s", len(items), kind)
             if kind not in self._names:
                 # Its refusal stays the answer for now: no names would call every name unknown.
                 raise self._failed[kind][1].with_traceback(None)

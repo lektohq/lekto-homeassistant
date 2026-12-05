@@ -171,13 +171,16 @@ async def test_failure_asked_again_after_a_minute(lekto: MagicMock, clock: Clock
 
 
 async def test_failure_keeps_names_from_before(lekto: MagicMock, clock: Clock) -> None:
-    """Names fetched once go on answering while Lekto refuses to give them again."""
+    """Names fetched once go on answering while Lekto refuses to give them again, at once."""
     names = LektoNames(lekto, ALL)
     assert await names.ids(Kind.TAG, "Car")
     clock.now += MAX_AGE + 1
     lekto.tags.list.side_effect = LektoConnectionError("refused")
-    with pytest.raises(LektoConnectionError):
-        await names.ids(Kind.TAG, "Car")
 
     assert await names.ids(Kind.TAG, "Car") == [TAGS[0].id]
+    assert await names.name(Kind.TAG, TAGS[0].id) == "Car"
     assert lekto.tags.list.await_count == 2
+
+    clock.now += MIN_AGE + 1
+    assert await names.ids(Kind.TAG, "Car") == [TAGS[0].id]
+    assert lekto.tags.list.await_count == 3

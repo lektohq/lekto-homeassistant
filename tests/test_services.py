@@ -97,6 +97,13 @@ def media(tmp_path: Path) -> Iterator[Path]:
         yield path
 
 
+def _never_named(entry: MockConfigEntry) -> None:
+    """Stand for names Lekto has not given yet: it keeps those it gave once."""
+    names = entry.runtime_data.names
+    names._names.clear()
+    names._fetched.clear()
+
+
 async def _call(hass: HomeAssistant, entry: MockConfigEntry, action: str, **data: Any) -> Any:
     return await hass.services.async_call(
         DOMAIN,
@@ -222,7 +229,7 @@ async def test_lekto_too_old(
     message = "A request needs Lekto 0.20.0 or newer; this is Lekto 0.19.1"
     resource, method = failing.split(".")
     getattr(getattr(lekto, resource), method).side_effect = LektoUnsupportedError(message)
-    loaded.runtime_data.names._fetched.clear()
+    _never_named(loaded)
 
     with pytest.raises(HomeAssistantError) as raised:
         await _call(hass, loaded, action, **data)
@@ -272,8 +279,8 @@ async def test_upload_space_without_rights(
 async def test_upload_space_unreachable(
     hass: HomeAssistant, lekto: MagicMock, loaded: MockConfigEntry
 ) -> None:
-    """Lekto not giving the spaces fails the action."""
-    loaded.runtime_data.names._fetched.clear()
+    """Lekto not giving the spaces, and never having given them, fails the action."""
+    _never_named(loaded)
     lekto.spaces.list.side_effect = LektoConnectionError("refused")
 
     with pytest.raises(HomeAssistantError) as raised:
@@ -723,11 +730,11 @@ async def test_refused_values(
 async def test_list_processing_and_unnamed(
     hass: HomeAssistant, lekto: MagicMock, loaded: MockConfigEntry
 ) -> None:
-    """A document in processing has no lane; a name Lekto cannot give now is empty."""
+    """A document in processing has no lane; a name Lekto has not given yet is empty."""
     lekto.documents.page.return_value = PAGE.model_copy(
         update={"items": [LISTED.model_copy(update={"lane": None})]}
     )
-    loaded.runtime_data.names._fetched.clear()
+    _never_named(loaded)
     lekto.contacts.list.side_effect = LektoConnectionError("refused")
 
     response = await _call(hass, loaded, "list_documents", fields=["lane", "contact"])
