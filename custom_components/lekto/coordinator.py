@@ -104,7 +104,8 @@ class LektoCoordinator(DataUpdateCoordinator[LektoData]):
         self.capabilities = given
         self.names = LektoNames(client, given)
         self.stream = LektoStream(self)
-        self._reloading = False
+        self._checking = False
+        self._reload_planned = False
         self._missing: set[str] = set()
 
     async def reload_if_rights_changed(self) -> None:
@@ -112,20 +113,26 @@ class LektoCoordinator(DataUpdateCoordinator[LektoData]):
 
         A refused request alone does not tell; reloading on it could loop.
         """
-        # The stream and the numbers may both be refused at once; one reload is enough.
-        if self._reloading:
+        # The stream and the numbers may both be refused at once; one check is enough.
+        if self._checking or self._reload_planned:
             return
         # Set before asking: the second refusal comes while Lekto still answers the first.
-        self._reloading = True
+        self._checking = True
         try:
             me = await self.client.auth.me()
         except LektoError:
-            self._reloading = False
             return
-        if missing_rights(me.rights) or capabilities(me.rights) != self.capabilities:
-            self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
-        else:
-            self._reloading = False
+        finally:
+            self._checking = False
+        changed = missing_rights(me.rights) or capabilities(me.rights) != self.capabilities
+        # An update seen while the check ran has planned the reload already.
+        if changed and not self._reload_planned:
+            self._plan_reload()
+
+    def _plan_reload(self) -> None:
+        """Set the entry up again, once however many reasons come."""
+        self._reload_planned = True
+        self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
 
     @override
     async def _async_update_data(self) -> LektoData:
@@ -157,10 +164,9 @@ class LektoCoordinator(DataUpdateCoordinator[LektoData]):
             diagnostics is not None
             and before is not None
             and diagnostics.version.lekto_version != before.version.lekto_version
-            and not self._reloading
+            and not self._reload_planned
         ):
-            self._reloading = True
-            self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
+            self._plan_reload()
         # Numbers back after a failed fetch: a lost stream tries at once, as events missed are lost.
         if not self.last_update_success:
             self.stream.wake()

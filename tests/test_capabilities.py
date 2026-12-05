@@ -23,7 +23,7 @@ from custom_components.lekto.repairs import async_create_fix_flow
 from custom_components.lekto.sensor import SENSORS
 
 from . import answer_as, next_update, setup_integration
-from .const import ENTRY_DATA, INSTANCE_ID, me, streams
+from .const import ENTRY_DATA, INSTANCE_ID, me, streams, version
 
 if TYPE_CHECKING:
     from unittest.mock import MagicMock
@@ -454,5 +454,37 @@ async def test_reload_after_check_without_change(
         await coordinator.reload_if_rights_changed()
         reload.assert_not_called()
         await coordinator.reload_if_rights_changed()
+
+    reload.assert_called_once_with(entry.entry_id)
+
+
+@pytest.mark.parametrize("rights", [None, WITHOUT_SYSTEM], ids=["same rights", "other rights"])
+async def test_update_during_rights_check(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    freezer: FrozenDateTimeFactory,
+    rights: list[str] | None,
+) -> None:
+    """An update seen while the check of the rights runs sets the entry up again, once."""
+    entry = _entry()
+    await setup_integration(hass, entry)
+    coordinator = entry.runtime_data
+    answered = asyncio.Event()
+
+    async def slow_me() -> Me:
+        await answered.wait()
+        return me() if rights is None else me(rights=rights)
+
+    lekto.auth.me.side_effect = slow_me
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        check = asyncio.ensure_future(coordinator.reload_if_rights_changed())
+        await asyncio.sleep(0)
+        lekto.version.get.return_value = version(
+            lekto_version="0.20.0", latest=None, update_available=False
+        )
+        await next_update(hass, freezer)
+        answered.set()
+        await check
+        await next_update(hass, freezer)
 
     reload.assert_called_once_with(entry.entry_id)
