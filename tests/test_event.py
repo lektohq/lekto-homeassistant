@@ -61,6 +61,7 @@ async def test_no_event_yet(
             event("document.review_required", lane="purple"),
             ("review_required", {"document_id": DOCUMENT_ID}),
         ),
+        (event("document.filed", lane="green"), ("filed", {"document_id": DOCUMENT_ID})),
         (event("document.received", document_id=None), ("received", {})),
     ],
 )
@@ -71,7 +72,7 @@ async def test_event(
     message: EventMessage,
     expected: tuple[str, dict[str, str]],
 ) -> None:
-    """Each kind triggers with the document's id, and the lane when Lekto names a known one."""
+    """Each kind triggers with the document's id, and the lane of a review: yellow or red."""
     lekto.events.listen.side_effect = streams([message])
 
     await setup_integration(hass, config_entry)
