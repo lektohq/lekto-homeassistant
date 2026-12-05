@@ -32,7 +32,7 @@ def test_minimum_is_a_release() -> None:
         ("docs/installation.md", f"Home Assistant {SHORT} or newer"),
         (".github/release-drafter.yml", f"Home Assistant ({SHORT} or later)"),
         ("CLAUDE.md", f"Home Assistant {SHORT} or newer"),
-        ("CLAUDE.md", f"Home Assistant from {MINIMUM}"),
+        ("DEVELOPMENT.md", f"Home Assistant from {MINIMUM}"),
     ],
 )
 def test_texts_name_the_minimum(path: str, text: str) -> None:
@@ -56,7 +56,9 @@ def test_a_release_is_found_where_it_stands(text: str, named: list[str]) -> None
     assert re.findall(RELEASE, text) == named
 
 
-@pytest.mark.parametrize("path", ["README.md", ".github/release-drafter.yml", "CLAUDE.md", *PAGES])
+@pytest.mark.parametrize(
+    "path", ["README.md", ".github/release-drafter.yml", "CLAUDE.md", "DEVELOPMENT.md", *PAGES]
+)
 def test_texts_name_no_other_release(path: str) -> None:
     """Each release of Home Assistant a text names is the minimum, none beside it."""
     text = (ROOT / path).read_text(encoding="utf-8")

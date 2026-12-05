@@ -184,6 +184,8 @@ uv run prek run --all-files   # every check: Ruff, mypy, pytest with coverage, t
 script/develop                # Home Assistant with the integration on http://localhost:8123
 ```
 
+How the code is built, tested and released: [DEVELOPMENT.md](DEVELOPMENT.md).
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
