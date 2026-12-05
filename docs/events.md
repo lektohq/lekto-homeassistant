@@ -39,7 +39,7 @@ restarts.
 | `contact` | The contact's name | `master_data:read` |
 | `document_type` | The document type's name | `master_data:read` |
 | `tags` | The names of its tags, as a list, closed ones too | `master_data:read` |
-| `space` | The name of its space | `spaces:read` (with `admin:documents_all`) |
+| `space` | The name of its space; a personal space's is its user's name, as Lekto shows it | `spaces:read` (with `admin:documents_all`) |
 
 The options offer only the fields the token's rights allow, and nothing without the rights of
 the document event. A field Lekto cannot give at the

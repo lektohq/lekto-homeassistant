@@ -21,6 +21,7 @@ from pylekto.models import (
     ListedDocument,
     MailboxOut,
     Me,
+    MemberDetails,
     SearchStatusOut,
     SpaceOut,
     TagOut,
@@ -146,8 +147,43 @@ TAGS = [
         id=UUID("0195f3c2-7a10-7c4e-9b1d-2f6a8e4c2201"), name="Car", scope="document"
     )
 ]
+# Lekto gives every personal space the same name and shows it by its user's name.
 SPACES = [
-    SpaceOut.model_construct(id=UUID("0195f3c2-7a10-7c4e-9b1d-2f6a8e4c2301"), name="Household")
+    SpaceOut.model_construct(
+        id=UUID("0195f3c2-7a10-7c4e-9b1d-2f6a8e4c2301"),
+        name="Household",
+        personal_of=None,
+        members=[],
+    ),
+    SpaceOut.model_construct(
+        id=UUID("0195f3c2-7a10-7c4e-9b1d-2f6a8e4c2302"),
+        name="Personal",
+        personal_of=UUID("0195f3c2-7a10-7c4e-9b1d-2f6a8e4c2311"),
+        members=[
+            MemberDetails.model_construct(
+                user_id=UUID("0195f3c2-7a10-7c4e-9b1d-2f6a8e4c2312"),
+                username="erika",
+                display_name="Erika Mustermann",
+            ),
+            MemberDetails.model_construct(
+                user_id=UUID("0195f3c2-7a10-7c4e-9b1d-2f6a8e4c2311"),
+                username="jane",
+                display_name="Jane Doe",
+            ),
+        ],
+    ),
+    SpaceOut.model_construct(
+        id=UUID("0195f3c2-7a10-7c4e-9b1d-2f6a8e4c2303"),
+        name="Personal",
+        personal_of=UUID("0195f3c2-7a10-7c4e-9b1d-2f6a8e4c2313"),
+        members=[
+            MemberDetails.model_construct(
+                user_id=UUID("0195f3c2-7a10-7c4e-9b1d-2f6a8e4c2313"),
+                username="john",
+                display_name=None,
+            )
+        ],
+    ),
 ]
 
 

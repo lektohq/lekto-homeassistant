@@ -10,6 +10,7 @@ from time import monotonic
 from typing import TYPE_CHECKING, Final, Protocol
 
 from pylekto import LektoError
+from pylekto.models import SpaceOut
 
 from .capabilities import Capability
 
@@ -138,7 +139,7 @@ class LektoNames:
                 except LektoError as err:
                     self._failed[kind] = (monotonic(), err)
                     raise
-                self._names[kind] = {item.id: item.name for item in items}
+                self._names[kind] = {item.id: _label(item) for item in items}
                 self._fetched[kind] = monotonic()
                 self._failed.pop(kind, None)
                 _LOGGER.debug("Fetched %d names of kind %s", len(items), kind)
@@ -157,6 +158,15 @@ class LektoNames:
             # Every space of the household, not only the token's user's.
             Kind.SPACE: lambda: client.spaces.list(all_users=True),
         }
+
+
+def _label(item: _Named) -> str:
+    """Lekto gives every personal space one name and shows it by its user's, as here."""
+    if isinstance(item, SpaceOut) and item.personal_of is not None:
+        for member in item.members:
+            if member.user_id == item.personal_of:
+                return member.display_name or member.username
+    return item.name
 
 
 async def name_or_none(names: LektoNames, kind: Kind, item_id: UUID) -> str | None:

@@ -50,6 +50,27 @@ async def test_ids_any_case(lekto: MagicMock) -> None:
     lekto.spaces.list.assert_awaited_once_with(all_users=True)
 
 
+async def test_personal_spaces_by_their_users(lekto: MagicMock) -> None:
+    """A personal space is called by its user, as Lekto shows it: display name, else username."""
+    names = LektoNames(lekto, ALL)
+
+    assert [await names.name(Kind.SPACE, space.id) for space in SPACES] == [
+        "Household",
+        "Jane Doe",
+        "john",
+    ]
+    assert await names.ids(Kind.SPACE, "jane doe") == [SPACES[1].id]
+    assert await names.ids(Kind.SPACE, "Personal") == []
+
+
+async def test_personal_space_without_its_user(lekto: MagicMock) -> None:
+    """A personal space whose user Lekto does not name keeps its own name, as Lekto shows it."""
+    lekto.spaces.list.return_value = [SPACES[1].model_copy(update={"members": []})]
+    names = LektoNames(lekto, ALL)
+
+    assert await names.name(Kind.SPACE, SPACES[1].id) == "Personal"
+
+
 async def test_name(lekto: MagicMock) -> None:
     """An id gives its name; an id Lekto does not know gives none."""
     names = LektoNames(lekto, ALL)

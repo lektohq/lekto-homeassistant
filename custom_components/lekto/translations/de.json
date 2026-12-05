@@ -327,7 +327,7 @@
         },
         "space": {
           "name": "Space",
-          "description": "Nur Dokumente in diesen Spaces, über den Namen. Braucht spaces:read mit admin:documents_all."
+          "description": "Nur Dokumente in diesen Spaces, über den Namen, ein persönlicher Space über den Namen seines Nutzers. Braucht spaces:read mit admin:documents_all."
         },
         "date_from": {
           "name": "Von",
@@ -383,7 +383,7 @@
         },
         "space": {
           "name": "Space",
-          "description": "Nur Dokumente in diesen Spaces, über den Namen. Braucht spaces:read mit admin:documents_all."
+          "description": "Nur Dokumente in diesen Spaces, über den Namen, ein persönlicher Space über den Namen seines Nutzers. Braucht spaces:read mit admin:documents_all."
         },
         "date_from": {
           "name": "Von",
@@ -421,7 +421,7 @@
         },
         "space": {
           "name": "Space",
-          "description": "Der Name des Space, in den das Dokument geht; leer: der persönliche Space des Token-Nutzers."
+          "description": "Der Name des Space, in den das Dokument geht, ein persönlicher Space über den Namen seines Nutzers; leer: der persönliche Space des Token-Nutzers."
         }
       }
     }

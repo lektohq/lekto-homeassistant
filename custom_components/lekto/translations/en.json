@@ -327,7 +327,7 @@
         },
         "space": {
           "name": "Space",
-          "description": "Only documents in these spaces, by name. Needs spaces:read with admin:documents_all."
+          "description": "Only documents in these spaces, by name, a personal space by its user's name. Needs spaces:read with admin:documents_all."
         },
         "date_from": {
           "name": "From",
@@ -383,7 +383,7 @@
         },
         "space": {
           "name": "Space",
-          "description": "Only documents in these spaces, by name. Needs spaces:read with admin:documents_all."
+          "description": "Only documents in these spaces, by name, a personal space by its user's name. Needs spaces:read with admin:documents_all."
         },
         "date_from": {
           "name": "From",
@@ -421,7 +421,7 @@
         },
         "space": {
           "name": "Space",
-          "description": "The name of the space the document goes to; the token user's personal space if empty."
+          "description": "The name of the space the document goes to, a personal space by its user's name; the token user's personal space if empty."
         }
       }
     }
