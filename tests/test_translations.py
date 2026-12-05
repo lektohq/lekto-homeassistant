@@ -15,7 +15,8 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.lekto import const
 from custom_components.lekto.capabilities import ENTITY_KEYS
-from custom_components.lekto.const import DOMAIN
+from custom_components.lekto.const import DOMAIN, EVENT_FIELDS
+from custom_components.lekto.event import REVIEW_LANES
 
 from . import setup_integration
 
@@ -303,7 +304,7 @@ async def test_entities_have_their_texts(
     entity_registry: er.EntityRegistry,
     language: str,
 ) -> None:
-    """Each entity has a name, each state of its enum a text, each event type a text."""
+    """Each entity has a name, each enum state, event type, event attribute and lane a text."""
     assert await setup_integration(hass, config_entry)
     entities = STRINGS[language]["entity"]
     registered = er.async_entries_for_config_entry(entity_registry, config_entry.entry_id)
@@ -317,6 +318,12 @@ async def test_entities_have_their_texts(
             assert option in entity["state"], (entry.entity_id, option)
         for event_type in (entry.capabilities or {}).get("event_types", []):
             assert event_type in entity["state_attributes"]["event_type"]["state"], event_type
+
+    attributes = entities["event"]["document"]["state_attributes"]
+    for attribute in ("document_id", "lane", *EVENT_FIELDS):
+        assert "name" in attributes[attribute], attribute
+    for lane in REVIEW_LANES:
+        assert lane in attributes["lane"]["state"], lane
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
