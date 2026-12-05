@@ -98,16 +98,6 @@ FILE = {"media_content_id": MEDIA_ID, "media_content_type": "application/pdf"}
 
 
 @pytest.fixture
-async def loaded(
-    hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry
-) -> MockConfigEntry:
-    """Return the entry, set up with every right."""
-    assert await setup_integration(hass, config_entry)
-    assert config_entry.runtime_data.client is lekto
-    return config_entry
-
-
-@pytest.fixture
 def media(tmp_path: Path) -> Iterator[Path]:
     """Stand for a file in Home Assistant's media, and resolve the media id to it."""
     path = tmp_path / "bill.pdf"

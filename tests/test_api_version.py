@@ -13,7 +13,7 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.lekto.const import DOMAIN, MINIMUM_LEKTO
 
-from . import setup_integration
+from . import answer_as, setup_integration
 from .const import me, version
 
 if TYPE_CHECKING:
@@ -25,17 +25,12 @@ if TYPE_CHECKING:
 ISSUE = "{}_lekto_older"
 
 
-def _api(lekto: MagicMock, api_version: str) -> None:
-    lekto.connect.return_value = me(api_version=api_version)
-    lekto.auth.me.return_value = me(api_version=api_version)
-
-
 @pytest.mark.parametrize("api_version", ["0.1", "0.2.1"])
 async def test_repair(
     hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry, api_version: str
 ) -> None:
     """An older Lekto, or an unreadable API version, raises a repair; the integration goes on."""
-    _api(lekto, api_version)
+    answer_as(lekto, api_version=api_version)
 
     await setup_integration(hass, config_entry)
 
@@ -61,7 +56,7 @@ async def test_a_newer_lekto_runs_on(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """A Lekto newer than pylekto knows raises no repair, a line in the log."""
-    _api(lekto, "0.99")
+    answer_as(lekto, api_version="0.99")
     lekto.connect.return_value = me(lekto_version="0.30.0", api_version="0.99")
 
     with caplog.at_level(logging.INFO):
@@ -74,7 +69,7 @@ async def test_a_newer_lekto_runs_on(
 
 async def test_fits(hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry) -> None:
     """The API this integration speaks raises no repair."""
-    _api(lekto, API_VERSION)
+    answer_as(lekto, api_version=API_VERSION)
 
     await setup_integration(hass, config_entry)
 
@@ -85,7 +80,7 @@ async def test_gone_once_it_fits(
     hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry
 ) -> None:
     """Set up again with an API that fits, the repair goes; a lost right's repair stays."""
-    _api(lekto, "0.1")
+    answer_as(lekto, api_version="0.1")
     await setup_integration(hass, config_entry)
     issues = ir.async_get(hass)
     assert issues.async_get_issue(DOMAIN, ISSUE.format(config_entry.entry_id)) is not None
@@ -122,7 +117,7 @@ async def test_older_lekto_lacks_what_is_read(
     assert issue is not None
     assert issue.translation_key == "lekto_older"
 
-    _api(lekto, API_VERSION)
+    answer_as(lekto, api_version=API_VERSION)
     lekto.connect.return_value = me()
     lekto.auth.me.return_value = me()
     lekto.inbox.summary.side_effect = None

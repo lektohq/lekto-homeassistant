@@ -26,6 +26,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.lekto.const import DOMAIN
 from custom_components.lekto.stream import LektoStream
 
+from . import setup_integration
 from .const import (
     ACCEPTED,
     CONTACTS,
@@ -51,6 +52,7 @@ from .const import (
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable, Iterator
 
+    from homeassistant.core import HomeAssistant
     from pylekto.models import EventMessage
 
 
@@ -134,6 +136,16 @@ def lekto(lekto_class: MagicMock) -> MagicMock:
     """Return the client the integration makes."""
     client: MagicMock = lekto_class.return_value
     return client
+
+
+@pytest.fixture
+async def loaded(
+    hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry
+) -> MockConfigEntry:
+    """Return the entry, set up with the client of ``lekto`` and every right."""
+    assert await setup_integration(hass, config_entry)
+    assert config_entry.runtime_data.client is lekto
+    return config_entry
 
 
 @pytest.fixture

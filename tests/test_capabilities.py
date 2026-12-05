@@ -1,6 +1,5 @@
 """The capabilities: what the token's rights allow, and what happens when it loses one."""
 
-from datetime import timedelta
 from typing import TYPE_CHECKING
 from unittest.mock import patch
 
@@ -11,7 +10,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
 from pylekto import LektoConnectionError, LektoForbiddenError
 from pylekto.models import Problem
-from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
+from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.components.repairs import (
     process_repair_fix_flow,
     start_repair_fix_flow,
@@ -22,7 +21,7 @@ from custom_components.lekto.const import CONF_CAPABILITIES, DOMAIN
 from custom_components.lekto.repairs import async_create_fix_flow
 from custom_components.lekto.sensor import SENSORS
 
-from . import setup_integration
+from . import answer_as, next_update, setup_integration
 from .const import ENTRY_DATA, INSTANCE_ID, me, streams
 
 if TYPE_CHECKING:
@@ -51,21 +50,9 @@ def _entry(capabilities: list[str] | None = None) -> MockConfigEntry:
     return MockConfigEntry(domain=DOMAIN, title="Lekto", unique_id=INSTANCE_ID, data=data)
 
 
-async def _next_update(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
-    # The coordinator adds a fraction of a second to 60 seconds and refreshes in the background.
-    freezer.tick(timedelta(seconds=61))
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done(wait_background_tasks=True)
-
-
-def _rights(lekto: MagicMock, rights: list[str]) -> None:
-    lekto.connect.return_value = me(rights=rights)
-    lekto.auth.me.return_value = me(rights=rights)
-
-
 async def test_minimal(hass: HomeAssistant, lekto: MagicMock) -> None:
     """With only the household's numbers there are no diagnostics, no events and no stream."""
-    _rights(lekto, MINIMAL)
+    answer_as(lekto, rights=MINIMAL)
     entry = _entry()
 
     await setup_integration(hass, entry)
@@ -84,7 +71,7 @@ async def test_minimal(hass: HomeAssistant, lekto: MagicMock) -> None:
 @pytest.mark.stream
 async def test_minimal_without_stream(hass: HomeAssistant, lekto: MagicMock) -> None:
     """Without the rights of the events the stream is not opened."""
-    _rights(lekto, MINIMAL)
+    answer_as(lekto, rights=MINIMAL)
 
     await setup_integration(hass, _entry())
 
@@ -107,9 +94,9 @@ async def test_lost_while_running(
         "upload",
     ]
 
-    _rights(lekto, WITHOUT_SYSTEM)
+    answer_as(lekto, rights=WITHOUT_SYSTEM)
     lekto.jobs.summary.side_effect = FORBIDDEN
-    await _next_update(hass, freezer)
+    await next_update(hass, freezer)
     await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.LOADED
@@ -136,7 +123,7 @@ async def test_refused_without_lost_right(
     await setup_integration(hass, entry)
 
     lekto.jobs.summary.side_effect = FORBIDDEN
-    await _next_update(hass, freezer)
+    await next_update(hass, freezer)
 
     assert lekto.connect.await_count == 1
     state = hass.states.get("sensor.lekto_inbox_open")
@@ -153,7 +140,7 @@ async def test_rights_unknown(
 
     lekto.jobs.summary.side_effect = FORBIDDEN
     lekto.auth.me.side_effect = LektoConnectionError("refused")
-    await _next_update(hass, freezer)
+    await next_update(hass, freezer)
 
     assert lekto.connect.await_count == 1
 
@@ -165,9 +152,9 @@ async def test_required_lost(
     entry = _entry()
     await setup_integration(hass, entry)
 
-    _rights(lekto, ["documents:count"])
+    answer_as(lekto, rights=["documents:count"])
     lekto.inbox.summary.side_effect = FORBIDDEN
-    await _next_update(hass, freezer)
+    await next_update(hass, freezer)
     await hass.async_block_till_done()
 
     flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
@@ -176,7 +163,7 @@ async def test_required_lost(
 
 async def test_lost_while_off(hass: HomeAssistant, lekto: MagicMock) -> None:
     """A right lost while Home Assistant was off raises the repair at setup."""
-    _rights(lekto, MINIMAL)
+    answer_as(lekto, rights=MINIMAL)
     entry = _entry(["diagnostics", "documents", "events", "mail", "names", "spaces", "upload"])
 
     await setup_integration(hass, entry)
@@ -212,7 +199,7 @@ async def _repair(
     """Set up an entry whose token lost system:read, and open the repair's flow."""
     entry = _entry()
     await setup_integration(hass, entry)
-    _rights(lekto, WITHOUT_SYSTEM)
+    answer_as(lekto, rights=WITHOUT_SYSTEM)
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert await async_setup_component(hass, "repairs", {})
@@ -314,7 +301,7 @@ async def test_repair_after_rights_came_back(
     client = await hass_client()
     result = await process_repair_fix_flow(client, flow_id, {"next_step_id": "remove_entities"})
 
-    _rights(lekto, FULL)
+    answer_as(lekto, rights=FULL)
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     result = await process_repair_fix_flow(client, flow_id, {})
@@ -335,7 +322,7 @@ async def test_repair_after_rights_came_back(
 
 async def test_entry_removed(hass: HomeAssistant, lekto: MagicMock) -> None:
     """Removing the entry removes its repairs."""
-    _rights(lekto, MINIMAL)
+    answer_as(lekto, rights=MINIMAL)
     entry = _entry(["diagnostics"])
     await setup_integration(hass, entry)
     registry = ir.async_get(hass)
@@ -349,7 +336,7 @@ async def test_entry_removed(hass: HomeAssistant, lekto: MagicMock) -> None:
 
 async def test_unknown_capability(hass: HomeAssistant, lekto: MagicMock) -> None:
     """A capability of another version is kept, and its repair goes."""
-    _rights(lekto, MINIMAL)
+    answer_as(lekto, rights=MINIMAL)
     entry = _entry(["mail"])
     entry.add_to_hass(hass)
     ir.async_create_issue(
@@ -373,7 +360,7 @@ async def test_one_reload(hass: HomeAssistant, lekto: MagicMock) -> None:
     entry = _entry()
     await setup_integration(hass, entry)
     coordinator = entry.runtime_data
-    _rights(lekto, WITHOUT_SYSTEM)
+    answer_as(lekto, rights=WITHOUT_SYSTEM)
 
     with patch.object(hass.config_entries, "async_schedule_reload") as reload:
         await coordinator.reload_if_rights_changed()
