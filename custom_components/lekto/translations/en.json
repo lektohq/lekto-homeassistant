@@ -247,7 +247,7 @@
     },
     "lekto_older": {
       "title": "Lekto ({name}): update Lekto",
-      "description": "Lekto {lekto_version} is older than this integration supports: it needs Lekto {minimum} or newer. Some numbers, events or actions may fail; the entry may not set up at all. Update Lekto where it runs; the repair goes once it is new enough."
+      "description": "Lekto {lekto_version} is older than this integration supports: it needs Lekto {minimum} or newer. Some numbers, events or actions may fail; the entry may not set up at all. Update Lekto where it runs. The repair goes once the entry sets up again with a Lekto new enough: by itself when the token has system:read, else reload the entry after the update."
     }
   },
   "options": {

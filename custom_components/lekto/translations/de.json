@@ -247,7 +247,7 @@
     },
     "lekto_older": {
       "title": "Lekto ({name}): Lekto aktualisieren",
-      "description": "Lekto {lekto_version} ist älter, als diese Integration unterstützt: Sie braucht Lekto {minimum} oder neuer. Manche Zahlen, Ereignisse oder Aktionen können fehlschlagen; der Eintrag richtet sich womöglich gar nicht ein. Lekto dort aktualisieren, wo es läuft; die Reparatur verschwindet, sobald es neu genug ist."
+      "description": "Lekto {lekto_version} ist älter, als diese Integration unterstützt: Sie braucht Lekto {minimum} oder neuer. Manche Zahlen, Ereignisse oder Aktionen können fehlschlagen; der Eintrag richtet sich womöglich gar nicht ein. Lekto dort aktualisieren, wo es läuft. Die Reparatur verschwindet, sobald sich der Eintrag mit einem Lekto, das neu genug ist, wieder einrichtet: von selbst, wenn das Token system:read hat, sonst den Eintrag nach dem Update neu laden."
     }
   },
   "options": {

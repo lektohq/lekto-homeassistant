@@ -80,12 +80,15 @@ Repairs**, naming the entry, the Lekto it reached and the one it needs. Update L
 The integration goes on as far as it can read Lekto's answers. An older Lekto may lack what the
 integration reads, such as a newer field of the inbox's numbers: then the entry does not set up,
 shows why under **Settings → Devices & services**, and tries again by itself until Lekto is
-updated. An action that needs a newer Lekto fails with "Lekto is too old for this", naming the
-Lekto it needs.
+updated. A Lekto so old that the integration cannot read who the token is fails with "The server
+does not answer as Lekto does" and is not tried again: after the update, reload the entry there.
+An action that needs a newer Lekto fails with "Lekto is too old for this", naming the Lekto it
+needs.
 
 The repair cannot be fixed from Home Assistant; it goes once Lekto is new enough and the entry
 sets up again. After an update of Lekto the entry sets itself up again when the token has
-`system:read` or when it had not set up, else reload it under **Settings → Devices & services**.
+`system:read` or while it tries again by itself; else reload it under **Settings → Devices &
+services**.
 
 A Lekto newer than the integration knows raises no repair: the integration works as far as it
 knows Lekto, and a newer release of it may use more.

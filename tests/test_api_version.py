@@ -14,7 +14,7 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from custom_components.lekto.const import DOMAIN, MINIMUM_LEKTO
 
 from . import setup_integration
-from .const import me
+from .const import me, version
 
 if TYPE_CHECKING:
     from unittest.mock import MagicMock
@@ -148,3 +148,75 @@ async def test_a_request_lekto_does_not_take_yet(
 
     assert config_entry.state is ConfigEntryState.SETUP_RETRY
     assert config_entry.error_reason_translation_key == "lekto_too_old"
+
+
+async def _minutes_pass(hass: HomeAssistant, freezer: FrozenDateTimeFactory, minutes: int) -> None:
+    """Let the numbers and any try of the setup run as often as they would in ``minutes``."""
+    for _ in range(minutes):
+        freezer.tick(timedelta(seconds=61))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def test_unreadable_lekto_waits_for_a_reload(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A Lekto whose answer to who the token is cannot be read is not tried again: reload it."""
+    lekto.connect.side_effect = LektoResponseError("Lekto's answer to GET /auth/me is no Me")
+    await setup_integration(hass, config_entry)
+    assert config_entry.state is ConfigEntryState.SETUP_ERROR
+    assert config_entry.error_reason_translation_key == "unsupported"
+
+    lekto.connect.side_effect = None
+    await _minutes_pass(hass, freezer, 20)
+
+    states = [config_entry.state]
+    await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+    states.append(config_entry.state)
+    assert states == [ConfigEntryState.SETUP_ERROR, ConfigEntryState.LOADED]
+
+
+async def test_repair_without_system_read_waits_for_a_reload(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Without system:read nothing sees Lekto updated: the repair stays until a reload."""
+    rights = [r for r in me().rights if r != "system:read"]
+    lekto.connect.return_value = me(rights=rights, lekto_version="0.17.3", api_version="0.9")
+    await setup_integration(hass, config_entry)
+    issues = ir.async_get(hass)
+    assert issues.async_get_issue(DOMAIN, ISSUE.format(config_entry.entry_id)) is not None
+
+    lekto.connect.return_value = me(rights=rights)
+    await _minutes_pass(hass, freezer, 10)
+
+    assert issues.async_get_issue(DOMAIN, ISSUE.format(config_entry.entry_id)) is not None
+    await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert issues.async_get_issue(DOMAIN, ISSUE.format(config_entry.entry_id)) is None
+
+
+async def test_repair_with_system_read_goes_by_itself(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """With system:read the numbers see Lekto updated and set the entry up again."""
+    lekto.connect.return_value = me(lekto_version="0.17.3", api_version="0.9")
+    lekto.version.get.return_value = version(lekto_version="0.17.3")
+    await setup_integration(hass, config_entry)
+    issues = ir.async_get(hass)
+    assert issues.async_get_issue(DOMAIN, ISSUE.format(config_entry.entry_id)) is not None
+
+    lekto.connect.return_value = me()
+    lekto.version.get.return_value = version()
+    await _minutes_pass(hass, freezer, 2)
+
+    assert issues.async_get_issue(DOMAIN, ISSUE.format(config_entry.entry_id)) is None
