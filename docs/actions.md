@@ -52,7 +52,7 @@ and several filters narrow each other. They cover the whole household.
 | `lane` | Only documents in these lanes: `green` (went through or was resolved; in the inbox such a document shows as new), `yellow` (review), `red` (action needed), `processing` |
 | `contact` | Only documents of these contacts, by name; needs `master_data:read` |
 | `document_type` | Only documents of these types, by name; needs `master_data:read` |
-| `tag` | Only documents with any of these tags, by name, closed ones too; needs `master_data:read` |
+| `tag` | Only documents with all of these tags, by name, closed ones too; needs `master_data:read` |
 | `space` | Only documents in these spaces, by name; needs `spaces:read` with `admin:documents_all` |
 | `date_from`, `date_to` | Only documents dated within these days |
 

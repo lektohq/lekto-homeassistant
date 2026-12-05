@@ -323,7 +323,7 @@
         },
         "tag": {
           "name": "Tag",
-          "description": "Only documents with any of these tags, by name. Needs master_data:read."
+          "description": "Only documents with all of these tags, by name. Needs master_data:read."
         },
         "space": {
           "name": "Space",
@@ -379,7 +379,7 @@
         },
         "tag": {
           "name": "Tag",
-          "description": "Only documents with any of these tags, by name. Needs master_data:read."
+          "description": "Only documents with all of these tags, by name. Needs master_data:read."
         },
         "space": {
           "name": "Space",

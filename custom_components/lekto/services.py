@@ -246,7 +246,7 @@ async def _filters(coordinator: LektoCoordinator, data: Mapping[str, Any]) -> Li
 
 
 async def _all_ids(coordinator: LektoCoordinator, kind: Kind, names: list[str]) -> list[UUID]:
-    """Several names of one kind take a document that has any of them."""
+    """Lekto takes any of several ids of one kind, but only a document with all of several tags."""
     return [item_id for name in names for item_id in await _ids(coordinator, kind, name)]
 
 

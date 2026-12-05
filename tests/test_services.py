@@ -62,6 +62,13 @@ SCHEMAS = {
     "count": COUNT_SCHEMA,
     "list_documents": LIST_SCHEMA,
 }
+ACTIONS_DOC = Path(__file__).parent.parent / "docs" / "actions.md"
+# Lekto's description of GET /documents and /documents/count, which pylekto does not bring: a
+# repeated filter takes "any contact, type, space, group, topic or lane, all tags".
+ALL_TAGS = {
+    "en": "Only documents with all of these tags",
+    "de": "Nur Dokumente mit allen diesen Tags",
+}
 MEDIA_ID = "media-source://media_source/local/bill.pdf"
 FILE = {"media_content_id": MEDIA_ID, "media_content_type": "application/pdf"}
 
@@ -455,6 +462,34 @@ async def test_count_tag_of_documents(
 
     lekto.tags.list.assert_awaited_with(scope="document")
     assert lekto.documents.count.await_args.kwargs["tag_id"] == [TAGS[0].id]
+
+
+@pytest.mark.parametrize(("action", "method"), [("count", "count"), ("list_documents", "page")])
+async def test_several_tags_take_all(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    config_entry: MockConfigEntry,
+    action: str,
+    method: str,
+) -> None:
+    """Several tags go to Lekto in one filter, which takes all of them; the texts say so."""
+    other = TagOut.model_construct(
+        id=UUID("0195f3c2-7a10-7c4e-9b1d-2f6a8e4c2203"), name="Insurance", scope="document"
+    )
+    lekto.tags.list.return_value = [*TAGS, other]
+    assert await setup_integration(hass, config_entry)
+
+    await _call(hass, config_entry, action, tag=["Car", "Insurance"])
+
+    assert getattr(lekto.documents, method).await_args.kwargs["tag_id"] == [TAGS[0].id, other.id]
+    for language, wording in ALL_TAGS.items():
+        path = INTEGRATION / "translations" / f"{language}.json"
+        texts = json.loads(path.read_text(encoding="utf-8"))["services"][action]["fields"]
+        assert texts["tag"]["description"].startswith(wording)
+    rows = ACTIONS_DOC.read_text(encoding="utf-8").splitlines()
+    assert next(row for row in rows if row.startswith("| `tag` |")).startswith(
+        f"| `tag` | {ALL_TAGS['en']}"
+    )
 
 
 async def test_outside_the_inbox(
