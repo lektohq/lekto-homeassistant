@@ -89,11 +89,32 @@ async def test_options_drop_fields_no_longer_offered(
     assert suggested == {CONF_EVENT_FIELDS: ["title"]}
 
 
+async def test_options_loaded_follow_the_token(hass: HomeAssistant, lekto: MagicMock) -> None:
+    """A loaded entry offers what its token allows now, not the capabilities its data keeps."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Lekto",
+        unique_id=INSTANCE_ID,
+        data=ENTRY_DATA | {CONF_CAPABILITIES: ["diagnostics", "events", "names", "spaces"]},
+    )
+    lekto.connect.return_value = me(rights=[r for r in me().rights if r != "master_data:read"])
+    assert await setup_integration(hass, entry)
+    assert "names" in entry.data[CONF_CAPABILITIES]
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+
+    assert result["data_schema"] is not None
+    selector = result["data_schema"].schema[CONF_EVENT_FIELDS]
+    assert selector.config["options"] == ["title", "document_date", "space"]
+
+
 @pytest.mark.parametrize(
     ("capabilities", "offered"),
     [
         (["events", "names", "spaces"], 6),
         (["events"], 2),
+        # A capability of another version, which the repairs keep, is passed over.
+        (["events", "names", "spaces", "made_up_later"], 6),
     ],
 )
 async def test_options_not_loaded(
