@@ -29,7 +29,7 @@ from . import setup_integration
 from .const import event, me, streams
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
+    from collections.abc import AsyncIterator, Callable
     from unittest.mock import MagicMock
 
     from freezegun.api import FrozenDateTimeFactory
@@ -206,6 +206,40 @@ async def test_cancelled_is_no_loss(
 
     assert stream.connected
     assert _logged(caplog) == []
+
+
+async def test_stream_ends_with_its_entry(
+    hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry
+) -> None:
+    """One stream is open after setup and after a reload, none after unloading.
+
+    A stream left open by a reload would pass every event on once more, and Lekto refuses a
+    user's streams beyond its limit.
+    """
+    open_streams: list[int] = []
+
+    async def stream(
+        *, on_connected: Callable[[], None], **_filters: object
+    ) -> AsyncIterator[EventMessage]:
+        open_streams.append(1)
+        try:
+            on_connected()
+            await asyncio.Event().wait()
+            yield event("document.received")
+        finally:
+            open_streams.pop()
+
+    lekto.events.listen.side_effect = stream
+    await setup_integration(hass, config_entry)
+    assert len(open_streams) == 1
+
+    assert await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert len(open_streams) == 1
+
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert open_streams == []
 
 
 async def test_unexpected_error(
