@@ -1,10 +1,11 @@
 # Document event
 
-The event entity **Document** (`event.lekto_document`) fires when a document of the household comes
-in, is filed or waits for someone to look at it. It carries the document's id and, when a review is
-needed, the lane; by default no title, contact or type: pick them in the options
-([fields](#fields)). It needs the rights `documents:read` and `admin:documents_all`
-([setup](setup.md)).
+The event entity **Document** (`event.lekto_document`, the English id; the id a Home Assistant set
+up in German gives it stands in the table of [Entity ids](sensors.md#entity-ids)) fires when a
+document of the household comes in, is filed or waits for someone to look at it. It carries the
+document's id and, when a review is needed, the lane; by default no title, contact or type: pick
+them in the options ([fields](#fields)). It needs the rights `documents:read` and
+`admin:documents_all` ([setup](setup.md)).
 
 The events come on a connection of their own, Lekto's event stream. While the integration has no
 such connection, the entity is unavailable; it is back as soon as the stream flows again, before
