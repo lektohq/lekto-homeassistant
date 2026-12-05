@@ -69,7 +69,12 @@ files = ["custom_components", "tests"]
 # custom_components is a namespace package, as Home Assistant loads it.
 explicit_package_bases = true
 # What Home Assistant checks its strictly typed integrations with beyond strict
-# (script/hassfest/mypy_config.py of its core).
+# (script/hassfest/mypy_config.py of its core), but for its plugin pydantic.mypy: the integration
+# defines and builds no pydantic models, and the plugin reports 90 errors where the tests
+# construct pylekto's models without their required fields.
+local_partial_types = true
+strict_bytes = true
+warn_incomplete_stub = true
 warn_unreachable = true
 enable_error_code = [
     "deprecated",

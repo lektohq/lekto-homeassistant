@@ -67,7 +67,8 @@ fails on a tag.
 - The integration aims at the highest tier of Home Assistant's quality scale (Platinum);
   `quality_scale.yaml` holds the state of every rule. Nobody else checks the tier: a rule is
   `done` only with the code, the tests and the documentation it asks for. mypy runs with what
-  Home Assistant adds to strict for its own integrations (`pyproject.toml`).
+  Home Assistant adds to strict for its own integrations (`pyproject.toml`), but for its pydantic
+  plugin: the integration builds no pydantic models.
 - The config entry is `LektoConfigEntry` everywhere; only `coordinator.py` names Home Assistant's
   `ConfigEntry`. A new entry is titled by the host of its address; the device is always "Lekto",
   so entity ids do not depend on the title.
