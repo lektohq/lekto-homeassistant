@@ -183,16 +183,49 @@ def test_tests_run_the_shipped_pylekto() -> None:
     assert pinned == [f"pylekto=={metadata.version('pylekto')}"]
 
 
-def test_the_documentation_names_the_oldest_lekto() -> None:
-    """Every "Lekto X or newer" and "from X on" names the Lekto the pinned pylekto needs."""
-    root = INTEGRATION.parent.parent
-    texts = [root / "README.md", *(root / "docs").glob("*.md")]
-    named = {
+VERSION = r"[0-9]+(?:\.[0-9]+){1,2}"
+# A version after "Lekto" with a word that makes it a minimum, in each way it is worded.
+MINIMUM_WORDING = re.compile(
+    rf"Lekto (?:version )?({VERSION}) or (?:newer|later|above)"
+    rf"|(?:at least|minimum|from|since) Lekto (?:version )?({VERSION})"
+    rf"|Lekto (?:from|since|version) ({VERSION})"
+    rf"|Lekto,? ({VERSION}) (?:on|at least)"
+)
+
+
+def _minimums(text: str) -> set[str]:
+    """Return the versions of Lekto a text names as the oldest that works."""
+    return {
         version
-        for path in texts
-        for version in re.findall(
-            r"Lekto ([0-9]+\.[0-9]+\.[0-9]+) or newer|Lekto from ([0-9.]+[0-9]) on",
-            " ".join(path.read_text(encoding="utf-8").split()),
-        )
+        for found in MINIMUM_WORDING.findall(" ".join(text.split()))
+        for version in found
+        if version
     }
-    assert {part for found in named for part in found if part} == {MINIMUM_LEKTO}
+
+
+@pytest.mark.parametrize(
+    ("text", "named"),
+    [
+        ("Lekto 0.18.0 or newer", {"0.18.0"}),
+        ("Lekto 0.18 or newer", {"0.18"}),
+        ("at least Lekto 0.17.3", {"0.17.3"}),
+        ("A Lekto from 0.19.1 on.", {"0.19.1"}),
+        ("works with Lekto version 0.18.2 or later", {"0.18.2"}),
+        ("a Lekto\nsince 0.18 works", {"0.18"}),
+        ("Home Assistant 2026.11 or newer", set()),
+        ("Lekto 0.18.0 is older than this integration supports", set()),
+    ],
+)
+def test_minimum_wordings_are_found(text: str, named: set[str]) -> None:
+    """The check of the documented minimum finds each way to word it, and no other version."""
+    assert _minimums(text) == named
+
+
+def test_the_documentation_names_the_oldest_lekto() -> None:
+    """Every minimum the documentation names for Lekto is the one the pinned pylekto needs."""
+    root = INTEGRATION.parent.parent
+    texts = [root / "README.md", *sorted((root / "docs").glob("*.md"))]
+
+    named = {version for path in texts for version in _minimums(path.read_text(encoding="utf-8"))}
+
+    assert named == {MINIMUM_LEKTO}
