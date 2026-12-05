@@ -48,3 +48,32 @@ Lekto does not look (`LEKTO_UPDATE_CHECK` off) or has not looked yet, the newest
 unknown. Home Assistant cannot install it: update Lekto where it runs, for example by pulling its
 new image. Once Lekto runs another version, the integration sets itself up again, and the device
 shows the new version.
+
+## Entity ids
+
+Home Assistant builds an entity id from the entity's name in the language Home Assistant had when
+the integration was set up (**Settings** > **System** > **General**). In German the ids are German,
+in English and in every language this integration has no texts for they are English. The id stays
+as it is when the language changes later. The examples in this documentation use the English ids;
+look yours up under **Settings** > **Devices & services** > **Entities**, or in this table, where
+the first id is the English one and the second the German one.
+
+| Entity | English id | German id |
+| --- | --- | --- |
+| **Inbox open** | `sensor.lekto_inbox_open` | `sensor.lekto_posteingang_offen` |
+| **Inbox new** | `sensor.lekto_inbox_new` | `sensor.lekto_posteingang_neu` |
+| **Inbox review** | `sensor.lekto_inbox_review` | `sensor.lekto_posteingang_prufen` |
+| **Inbox action needed** | `sensor.lekto_inbox_action_needed` | `sensor.lekto_posteingang_eingreifen` |
+| **Inbox processing** | `sensor.lekto_inbox_processing` | `sensor.lekto_posteingang_in_verarbeitung` |
+| **Inbox worst lane** | `sensor.lekto_inbox_worst_lane` | `sensor.lekto_posteingang_schlimmste_lane` |
+| **Documents** | `sensor.lekto_documents` | `sensor.lekto_dokumente` |
+| **Health** | `sensor.lekto_health` | `sensor.lekto_zustand` |
+| **Jobs failed** | `sensor.lekto_jobs_failed` | `sensor.lekto_jobs_fehlgeschlagen` |
+| **Jobs waiting** | `sensor.lekto_jobs_waiting` | `sensor.lekto_jobs_wartend` |
+| **Worker last started** | `sensor.lekto_worker_last_started` | `sensor.lekto_letzter_start_eines_workers` |
+| **Search index waiting** | `sensor.lekto_search_index_waiting` | `sensor.lekto_suchindex_wartend` |
+| **Confirmations since training** | `sensor.lekto_confirmations_since_training` | `sensor.lekto_bestatigungen_seit_dem_training` |
+| **Document** (event) | `event.lekto_document` | `event.lekto_dokument` |
+| **Lekto** (update) | `update.lekto` | `update.lekto` |
+
+A second instance gets the ids with `_2`.

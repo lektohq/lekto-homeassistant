@@ -1,8 +1,10 @@
 # Use cases and examples
 
 What a household does with Lekto in Home Assistant, and an automation for each. The entity ids are
-those of the first instance (a second one gets `_2`); the `config_entry_id` of an action is the id
-of your entry (in the action editor, pick the instance and switch to YAML to see it).
+those of the first instance (a second one gets `_2`) in an English Home Assistant; a German one has
+German ids, which the [table of entity ids](sensors.md#entity-ids) lists. The `config_entry_id` of
+an action is the id of your entry (in the action editor, pick the instance and switch to YAML to
+see it).
 
 ## Know when the inbox needs you
 

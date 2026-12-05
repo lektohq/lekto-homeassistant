@@ -105,6 +105,9 @@ show_missing = true
 hass = "hass"
 # A label of Lekto's German interface, which the documentation quotes.
 Alle = "Alle"
+# Words of the German entity ids, which the documentation lists.
+offen = "offen"
+dokument = "dokument"
 
 [tool.typos.files]
 # The German translation is no English to check.
