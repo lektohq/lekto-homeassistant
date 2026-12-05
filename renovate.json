@@ -74,6 +74,9 @@
     "enabled": true,
     "schedule": [
       "* 0-5 1 * *"
+    ],
+    "labels": [
+      "dev-deps"
     ]
   },
   "customManagers": [
