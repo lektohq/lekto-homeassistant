@@ -1,9 +1,9 @@
 """Every action the workflows use is pinned to a commit: `python3 -m unittest discover -s
 .github/scripts`.
 
-A tag can be moved to other code after the fact, a commit cannot; `release.yml` pushes the images
-with `packages: write`. The version stands in a comment beside the commit (`@<sha> # v6.1.0`):
-Renovate reads it to update both, and leaves a commit without one alone.
+A tag can be moved to other code after the fact, a commit cannot; `release.yml` attaches the
+archive to the release with `contents: write`. The version stands in a comment beside the commit
+(`@<sha> # v6.1.0`): Renovate reads it to update both, and leaves a commit without one alone.
 The image of hassfest stands with its tag and digest for the same reason, and no checkout leaves
 the token in the working tree."""
 
