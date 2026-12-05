@@ -19,7 +19,7 @@ from pylekto import (
     LektoRateLimitError,
     LektoTimeoutError,
 )
-from pylekto.models import Problem
+from pylekto.models import EventMessage, Problem
 
 from custom_components.lekto.const import DOMAIN, RETRY_AFTER_MAX
 from custom_components.lekto.coordinator import LektoCoordinator
@@ -34,7 +34,6 @@ if TYPE_CHECKING:
 
     from freezegun.api import FrozenDateTimeFactory
     from homeassistant.core import HomeAssistant
-    from pylekto.models import EventMessage
     from pytest_homeassistant.common import MockConfigEntry
 
 pytestmark = pytest.mark.stream
@@ -61,19 +60,34 @@ async def _set_up(hass: HomeAssistant, config_entry: MockConfigEntry) -> list[Ev
     return received
 
 
-async def test_events(hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry) -> None:
+@pytest.mark.parametrize(
+    ("message", "fetches"),
+    [
+        (event("document.received"), 1),
+        (event("document.filed"), 1),
+        (event("document.review_required", lane="yellow"), 1),
+        (event("document.lane_changed", lane="red"), 1),
+        (event("document.confirmed"), 1),
+        (event("document.moved"), 1),
+        (event("document.deleted"), 1),
+        (event("document.node_started", node="ocr", run=1), 0),
+    ],
+    ids=lambda value: value.type if isinstance(value, EventMessage) else None,
+)
+async def test_events(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    config_entry: MockConfigEntry,
+    message: EventMessage,
+    fetches: int,
+) -> None:
     """Every event passes on; one that changes the numbers fetches them again."""
-    lekto.events.listen.side_effect = streams(
-        [event("document.node_started", node="ocr", run=1), event("document.received")]
-    )
+    lekto.events.listen.side_effect = streams([message])
 
     received = await _set_up(hass, config_entry)
 
-    assert [message.type for message in received] == [
-        "document.node_started",
-        "document.received",
-    ]
-    assert lekto.inbox.summary.await_count == 2
+    assert received == [message]
+    assert lekto.inbox.summary.await_count == 1 + fetches
     assert await hass.config_entries.async_unload(config_entry.entry_id)
 
 
