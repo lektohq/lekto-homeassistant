@@ -3,6 +3,7 @@
 import asyncio
 import logging
 from contextlib import suppress
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from unittest.mock import AsyncMock, patch
 
@@ -22,7 +23,8 @@ from pylekto import (
 from pylekto.models import EventMessage, Problem
 
 from custom_components.lekto.const import DOMAIN, RETRY_AFTER_MAX
-from custom_components.lekto.coordinator import LektoCoordinator
+from custom_components.lekto.coordinator import UPDATE_INTERVAL, LektoCoordinator
+from custom_components.lekto.names import MAX_AGE
 from custom_components.lekto.stream import RETRY_FIRST, RETRY_LAST, connection_signal, signal
 
 from . import setup_integration
@@ -37,6 +39,8 @@ if TYPE_CHECKING:
     from pytest_homeassistant.common import MockConfigEntry
 
 pytestmark = pytest.mark.stream
+
+ROOT = Path(__file__).parent.parent
 
 
 def _logged(caplog: pytest.LogCaptureFixture) -> list[str]:
@@ -413,3 +417,26 @@ async def test_wait_not_ended(
 
     assert lekto.events.listen.call_count == 1
     assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    ("path", "phrase", "constant", "seconds"),
+    [
+        ("README.md", "updated every 60 seconds", UPDATE_INTERVAL.total_seconds(), 60),
+        ("docs/sensors.md", "fetched every 60 seconds", UPDATE_INTERVAL.total_seconds(), 60),
+        ("docs/sensors.md", "Lekto found, every 60 seconds", UPDATE_INTERVAL.total_seconds(), 60),
+        ("docs/limitations.md", "Numbers every 60 seconds", UPDATE_INTERVAL.total_seconds(), 60),
+        ("docs/troubleshooting.md", "up to a minute after", UPDATE_INTERVAL.total_seconds(), 60),
+        ("docs/events.md", "fetches at most hourly", MAX_AGE, 3600),
+        ("docs/troubleshooting.md", "five seconds after a stream", RETRY_FIRST, 5),
+        ("docs/troubleshooting.md", "up to five minutes", RETRY_LAST, 300),
+        ("docs/sensors.md", "up to five minutes", RETRY_LAST, 300),
+        ("docs/troubleshooting.md", "a day at most", RETRY_AFTER_MAX, 86400),
+    ],
+)
+def test_documented_times(path: str, phrase: str, constant: float, seconds: float) -> None:
+    """Each time the documentation names is the one the code waits."""
+    text = " ".join((ROOT / path).read_text(encoding="utf-8").split())
+
+    assert phrase in text
+    assert constant == seconds
