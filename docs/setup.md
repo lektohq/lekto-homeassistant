@@ -64,8 +64,8 @@ settings stay.
 
 When the token loses a right that opens entities (`system:read` for the diagnostic entities, the
 rights of the document event), the integration sets itself up again without them, and reports it
-under **Settings → System → Repairs**, for example "Lekto (lekto.example.com): diagnostic entities
-off", with the entry's name in brackets. The repair offers two ways out:
+under **Settings → System → Repairs**, for example "Lekto (lekto.example.com): diagnostic
+entities off", with the entry's name in brackets. The repair offers two ways out:
 
 - **Enter a new token** that has the right again; the entities come back.
 - **Remove the entities** that the right opened. The repair does not come back; a later token
