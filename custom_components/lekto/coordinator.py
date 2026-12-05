@@ -103,6 +103,7 @@ class LektoCoordinator(DataUpdateCoordinator[LektoData]):
         self.names = LektoNames(client, given)
         self.stream = LektoStream(self)
         self._reloading = False
+        self._missing: set[str] = set()
 
     async def reload_if_rights_changed(self) -> None:
         """Set the entry up again when Lekto names other rights than at setup.
@@ -175,21 +176,30 @@ class LektoCoordinator(DataUpdateCoordinator[LektoData]):
             return None
         jobs, search, classifier, version = await asyncio.gather(
             self.client.jobs.summary(),
-            _unless_missing(self.client.search.status()),
-            _unless_missing(self.client.classifier.status()),
+            self._unless_missing("search index", self.client.search.status()),
+            self._unless_missing("classifier", self.client.classifier.status()),
             self.client.version.get(),
         )
         return LektoDiagnostics(jobs=jobs, search=search, classifier=classifier, version=version)
+
+    async def _unless_missing[T](self, service: str, request: Awaitable[T]) -> T | None:
+        """Lekto runs without a search index or a classifier, and answers 503 for them then.
+
+        Its sensor alone turns unavailable: the log says why once, and once when it is back.
+        """
+        try:
+            answer = await request
+        except LektoServerError as err:
+            if service not in self._missing:
+                self._missing.add(service)
+                _LOGGER.info("Lekto's %s does not answer: %s", service, err)
+            return None
+        if service in self._missing:
+            self._missing.discard(service)
+            _LOGGER.info("Lekto's %s answers again", service)
+        return answer
 
 
 def too_old_or(err: LektoError, key: str) -> str:
     """Name a request the connected Lekto does not take yet apart: updating Lekto fixes it."""
     return "lekto_too_old" if isinstance(err, LektoUnsupportedError) else key
-
-
-async def _unless_missing[T](request: Awaitable[T]) -> T | None:
-    """Lekto runs without a search index or a classifier, and answers 503 for them then."""
-    try:
-        return await request
-    except LektoServerError:
-        return None

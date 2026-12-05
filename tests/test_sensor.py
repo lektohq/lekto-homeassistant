@@ -1,5 +1,6 @@
 """The sensors: the household's documents in numbers."""
 
+import logging
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
@@ -320,6 +321,41 @@ async def test_without_search_and_classifier(
         state = hass.states.get(entity_id)
         assert state is not None
         assert state.state != STATE_UNAVAILABLE
+
+
+@pytest.mark.usefixtures("loaded_entry")
+async def test_search_and_classifier_lost_logged(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A search index or classifier that stops answering is logged once, and when it is back."""
+    unavailable = LektoServerError(Problem(title="Unavailable", status=503))
+    lekto.search.status.side_effect = unavailable
+    lekto.classifier.status.side_effect = unavailable
+
+    with caplog.at_level(logging.INFO, "custom_components.lekto.coordinator"):
+        await _next_update(hass, freezer)
+        await _next_update(hass, freezer)
+        state = hass.states.get("sensor.lekto_search_index_waiting")
+        assert state is not None
+        assert state.state == STATE_UNAVAILABLE
+        lekto.search.status.side_effect = None
+        lekto.classifier.status.side_effect = None
+        await _next_update(hass, freezer)
+        await _next_update(hass, freezer)
+
+    assert [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "custom_components.lekto.coordinator"
+    ] == [
+        "Lekto's search index does not answer: 503 Unavailable",
+        "Lekto's classifier does not answer: 503 Unavailable",
+        "Lekto's search index answers again",
+        "Lekto's classifier answers again",
+    ]
 
 
 @pytest.mark.parametrize(("status", "value"), [("degraded", "degraded"), ("unavailable", "down")])

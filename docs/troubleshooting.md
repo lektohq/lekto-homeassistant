@@ -19,6 +19,9 @@
 
 - **The sensors are unavailable.** Lekto does not answer; the log says why once, and again when
   it answers. They come back by themselves.
+- **Only Search index waiting or Confirmations since training is unavailable.** Lekto runs
+  without that service, or it fails; the log says "Lekto's search index does not answer" (or its
+  classifier) once, and "answers again" once it is back.
 - **"Lekto (…): … off" under Repairs.** The token of the entry named in brackets lost a right;
   see [a right gone](setup.md#a-right-gone).
 - **"Lekto (…): update Lekto" under Repairs.** Lekto is older than the integration needs; see
