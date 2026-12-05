@@ -192,6 +192,21 @@ async def test_user_shared_client(hass: HomeAssistant, lekto_class: MagicMock) -
     lekto_class.assert_called_once_with(URL, TOKEN, client=get_async_client.return_value)
 
 
+async def test_user_verifies_tls_by_default(hass: HomeAssistant, lekto_class: MagicMock) -> None:
+    """Left as it comes, the form verifies the certificate, when checking and in the entry."""
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+
+    with patch("custom_components.lekto.get_async_client") as get_async_client:
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_URL: URL, CONF_API_TOKEN: TOKEN}
+        )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_VERIFY_SSL] is True
+    get_async_client.assert_called_once_with(hass, verify_ssl=True)
+    lekto_class.assert_called_once_with(URL, TOKEN, client=get_async_client.return_value)
+
+
 @pytest.mark.parametrize(("error", "base"), ERRORS)
 async def test_user_error(
     hass: HomeAssistant, lekto: MagicMock, error: Exception, base: str
