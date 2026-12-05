@@ -133,13 +133,15 @@ def test_entry_parameter_typed(module: str) -> None:
 
 
 def test_config_entry_named_once() -> None:
-    """Only the alias ``LektoConfigEntry`` names Home Assistant's ``ConfigEntry``."""
+    """Only ``LektoConfigEntry`` names Home Assistant's ``ConfigEntry``, under any name."""
     users = {
         path.name
         for path in INTEGRATION.glob("*.py")
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
         if (isinstance(node, ast.Name) and node.id == "ConfigEntry")
         or (isinstance(node, ast.Attribute) and node.attr == "ConfigEntry")
+        # An import under another name hides every later use from the two checks above.
+        or (isinstance(node, ast.alias) and node.name.rpartition(".")[2] == "ConfigEntry")
     }
 
     assert users == {"coordinator.py"}
