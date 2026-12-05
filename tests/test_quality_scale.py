@@ -185,49 +185,44 @@ def test_tests_run_the_shipped_pylekto() -> None:
     assert pinned == [f"pylekto=={metadata.version('pylekto')}"]
 
 
-VERSION = r"[0-9]+(?:\.[0-9]+){1,2}"
-# A version after "Lekto" with a word that makes it a minimum, in each way it is worded.
-MINIMUM_WORDING = re.compile(
-    rf"Lekto (?:version )?({VERSION}) or (?:newer|later|above)"
-    rf"|(?:at least|minimum|from|since) Lekto (?:version )?({VERSION})"
-    rf"|Lekto (?:from|since|version) ({VERSION})"
-    rf"|Lekto,? ({VERSION}) (?:on|at least)"
-)
+VERSION = re.compile(r"(?<![\w.])v?(\d+(?:\.\d+){1,3})\b")
+# Home Assistant is numbered by year and month; the documentation names no other version.
+HOME_ASSISTANT = re.compile(r"20\d\d\.\d+(?:\.\d+)?")
 
 
-def _minimums(text: str) -> set[str]:
-    """Return the versions of Lekto a text names as the oldest that works."""
-    return {
-        version
-        for found in MINIMUM_WORDING.findall(" ".join(text.split()))
-        for version in found
-        if version
-    }
+def _lekto_versions(text: str) -> set[str]:
+    """Return every version a text names that is not one of Home Assistant."""
+    return {version for version in VERSION.findall(text) if not HOME_ASSISTANT.fullmatch(version)}
 
 
 @pytest.mark.parametrize(
     ("text", "named"),
     [
         ("Lekto 0.18.0 or newer", {"0.18.0"}),
-        ("Lekto 0.18 or newer", {"0.18"}),
-        ("at least Lekto 0.17.3", {"0.17.3"}),
-        ("A Lekto from 0.19.1 on.", {"0.19.1"}),
-        ("works with Lekto version 0.18.2 or later", {"0.18.2"}),
-        ("a Lekto\nsince 0.18 works", {"0.18"}),
+        ("Lekto 0.18 and newer", {"0.18"}),
+        ("requires Lekto 0.18", {"0.18"}),
+        ("Lekto 0.18+", {"0.18"}),
+        ("Lekto >= 0.18", {"0.18"}),
+        ("**Lekto 0.18** or newer", {"0.18"}),
+        ("Lekto `0.18.0` or newer", {"0.18.0"}),
+        ("Lekto v0.18 or newer", {"0.18"}),
+        ("A Lekto older than 0.18.", {"0.18"}),
         ("Home Assistant 2026.11 or newer", set()),
-        ("Lekto 0.18.0 is older than this integration supports", set()),
+        ("Home Assistant 2026.11.0", set()),
     ],
 )
-def test_minimum_wordings_are_found(text: str, named: set[str]) -> None:
-    """The check of the documented minimum finds each way to word it, and no other version."""
-    assert _minimums(text) == named
+def test_versions_are_found_in_each_wording(text: str, named: set[str]) -> None:
+    """The check of the documented minimum finds a version however it is worded."""
+    assert _lekto_versions(text) == named
 
 
 def test_the_documentation_names_the_oldest_lekto() -> None:
-    """Every minimum the documentation names for Lekto is the one the pinned pylekto needs."""
+    """Every version the documentation names, but Home Assistant's, is the oldest Lekto."""
     root = INTEGRATION.parent.parent
     texts = [root / "README.md", *sorted((root / "docs").glob("*.md"))]
 
-    named = {version for path in texts for version in _minimums(path.read_text(encoding="utf-8"))}
+    named = {
+        version for path in texts for version in _lekto_versions(path.read_text(encoding="utf-8"))
+    }
 
     assert named == {MINIMUM_LEKTO}
