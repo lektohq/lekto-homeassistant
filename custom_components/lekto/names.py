@@ -152,7 +152,8 @@ class LektoNames:
         return {
             Kind.CONTACT: client.contacts.list,
             Kind.DOCUMENT_TYPE: client.document_types.list,
-            Kind.TAG: client.tags.list,
+            # Groups and topics are tags too; a name stands for a tag of documents only.
+            Kind.TAG: lambda: client.tags.list(scope="document"),
             # Every space of the household, not only the token's user's.
             Kind.SPACE: lambda: client.spaces.list(all_users=True),
         }

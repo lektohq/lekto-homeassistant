@@ -19,7 +19,7 @@ from pylekto import (
     LektoUnsupportedError,
     LektoValidationError,
 )
-from pylekto.models import Problem
+from pylekto.models import Problem, TagOut
 
 from custom_components.lekto.const import DOMAIN, EVENT_FIELDS
 from custom_components.lekto.services import (
@@ -435,6 +435,26 @@ async def test_count_filtered(
         document_date_from=date(2026, 1, 1),
         document_date_to=date(2026, 11, 30),
     )
+
+
+async def test_count_tag_of_documents(
+    hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry
+) -> None:
+    """A tag's name stands for a tag of documents, not for a contact group called alike."""
+    group = TagOut.model_construct(
+        id=UUID("0195f3c2-7a10-7c4e-9b1d-2f6a8e4c2202"), name="Car", scope="contact"
+    )
+
+    async def tags(*, scope: str | None = None) -> list[TagOut]:
+        return [tag for tag in [*TAGS, group] if scope is None or tag.scope == scope]
+
+    lekto.tags.list.side_effect = tags
+    assert await setup_integration(hass, config_entry)
+
+    await _call(hass, config_entry, "count", tag=["Car"])
+
+    lekto.tags.list.assert_awaited_with(scope="document")
+    assert lekto.documents.count.await_args.kwargs["tag_id"] == [TAGS[0].id]
 
 
 async def test_outside_the_inbox(

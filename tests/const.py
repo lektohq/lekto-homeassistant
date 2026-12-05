@@ -141,7 +141,11 @@ CONTACTS = [
 DOCUMENT_TYPES = [
     DocumentTypeOut.model_construct(id=UUID("0195f3c2-7a10-7c4e-9b1d-2f6a8e4c2101"), name="Invoice")
 ]
-TAGS = [TagOut.model_construct(id=UUID("0195f3c2-7a10-7c4e-9b1d-2f6a8e4c2201"), name="Car")]
+TAGS = [
+    TagOut.model_construct(
+        id=UUID("0195f3c2-7a10-7c4e-9b1d-2f6a8e4c2201"), name="Car", scope="document"
+    )
+]
 SPACES = [
     SpaceOut.model_construct(id=UUID("0195f3c2-7a10-7c4e-9b1d-2f6a8e4c2301"), name="Household")
 ]

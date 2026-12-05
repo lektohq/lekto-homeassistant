@@ -101,7 +101,7 @@ async def test_load_only_allowed(lekto: MagicMock) -> None:
     assert not names.may(Kind.SPACE)
     lekto.contacts.list.assert_awaited_once()
     lekto.document_types.list.assert_awaited_once()
-    lekto.tags.list.assert_awaited_once()
+    lekto.tags.list.assert_awaited_once_with(scope="document")
     lekto.spaces.list.assert_not_awaited()
 
 
