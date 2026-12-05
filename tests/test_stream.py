@@ -473,6 +473,24 @@ async def test_wait_not_ended(
     assert await hass.config_entries.async_unload(config_entry.entry_id)
 
 
+async def test_numbers_fetched_after_a_wait_lekto_asked_for(
+    hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry
+) -> None:
+    """After the wait of a 429 the numbers are fetched before the next try, as after any wait."""
+    lekto.events.listen.side_effect = streams(
+        LektoRateLimitError(Problem(title="Too Many Requests", status=429), 42.0), []
+    )
+
+    with (
+        patch("custom_components.lekto.stream.sleep", AsyncMock()),
+        patch.object(LektoCoordinator, "async_request_refresh", AsyncMock()) as refresh,
+    ):
+        await _set_up(hass, config_entry)
+
+    refresh.assert_awaited_once()
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
 @pytest.mark.parametrize(
     ("path", "phrase", "constant", "seconds"),
     [

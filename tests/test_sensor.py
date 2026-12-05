@@ -430,3 +430,22 @@ async def test_services_not_logged_while_lekto_is_down(
         for record in caplog.records
         if "search index" in record.getMessage() or "classifier" in record.getMessage()
     ]
+
+
+@pytest.mark.usefixtures("loaded")
+async def test_service_not_logged_while_the_numbers_fail(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The inbox fails while the diagnostics answer: nothing is said of the search index yet."""
+    lekto.inbox.summary.side_effect = LektoServerError(Problem(title="Bad Gateway", status=502))
+    lekto.search.status.side_effect = LektoServerError(Problem(title="Unavailable", status=503))
+
+    with caplog.at_level(logging.INFO, "custom_components.lekto.coordinator"):
+        await next_update(hass, freezer)
+
+    assert not [
+        record.getMessage() for record in caplog.records if "search index" in record.getMessage()
+    ]
