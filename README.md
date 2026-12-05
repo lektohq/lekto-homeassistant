@@ -92,8 +92,9 @@ title, date, contact, document type, tags, space.
 ## Entities
 
 The integration adds one device, **Lekto**. The sensors count the documents of every user of the
-household. Home Assistant builds an entity id from the entity's name in the language it had when
-you set the integration up, so the ids below are the English ones; the
+household. Home Assistant builds an entity id from the entity's name in the language it has when
+the entity is first added, for most of them when you set the integration up (an entity that comes
+later gets the id of that day's language), so the ids below are the English ones; the
 [German ones](docs/sensors.md#entity-ids) differ.
 
 ### Sensors

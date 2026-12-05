@@ -52,10 +52,12 @@ shows the new version.
 
 ## Entity ids
 
-Home Assistant builds an entity id from the entity's name in the language Home Assistant had when
-the integration was set up (**Settings** > **System** > **General**). In German the ids are German,
-in English and in every language this integration has no texts for they are English. The id stays
-as it is when the language changes later. The examples in this documentation use the English ids;
+Home Assistant builds an entity id from the entity's name in the language Home Assistant has when
+the entity is first added (**Settings** > **System** > **General**); for most entities that is when
+the integration is set up. In German the ids are German, in English and in every language this
+integration has no texts for they are English. The id stays as it is when the language changes
+later, but an entity that comes later, such as one a right brings back, gets the id of the language
+of that day. The examples in this documentation use the English ids;
 look yours up under **Settings** > **Devices & services** > **Entities**, or in this table, where
 the first id is the English one and the second the German one.
 
