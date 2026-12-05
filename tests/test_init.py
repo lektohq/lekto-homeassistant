@@ -282,16 +282,20 @@ async def test_setup_token_refused(
     assert [flow["context"]["source"] for flow in flows] == [SOURCE_REAUTH]
 
 
+@pytest.mark.parametrize("where", ["connect", "numbers"])
 async def test_setup_rate_limited(
     hass: HomeAssistant,
     lekto: MagicMock,
     config_entry: MockConfigEntry,
     freezer: FrozenDateTimeFactory,
+    where: str,
 ) -> None:
     """Refused for a while at setup, the next try waits as long as Lekto asks, however short."""
-    lekto.inbox.summary.side_effect = LektoRateLimitError(
-        Problem(title="Too Many Requests", status=429), 30.0
-    )
+    limited = LektoRateLimitError(Problem(title="Too Many Requests", status=429), 30.0)
+    if where == "connect":
+        lekto.connect.side_effect = limited
+    else:
+        lekto.inbox.summary.side_effect = limited
     await setup_integration(hass, config_entry)
     assert config_entry.state is ConfigEntryState.SETUP_RETRY
     tried = lekto.connect.await_count
@@ -305,3 +309,35 @@ async def test_setup_rate_limited(
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert lekto.connect.await_count == tried + 1
+
+
+# What Lekto asks a client to wait, and how long the next try waits: a day at most, else as usual.
+WAITS = [(3600.0, 3600), (3 * 86400.0, 86400), (None, 5)]
+
+
+@pytest.mark.parametrize("asked", WAITS)
+async def test_setup_rate_limited_connecting(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+    asked: tuple[float | None, int],
+) -> None:
+    """Refused when connecting, the next try waits as asked, a day at most, else as usual."""
+    retry_after, wait = asked
+    lekto.connect.side_effect = LektoRateLimitError(
+        Problem(title="Too Many Requests", status=429), retry_after
+    )
+    await setup_integration(hass, config_entry)
+    assert config_entry.state is ConfigEntryState.SETUP_RETRY
+    assert config_entry.error_reason_translation_key == "cannot_connect"
+
+    freezer.tick(timedelta(seconds=wait - 1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    assert lekto.connect.await_count == 1
+    freezer.tick(timedelta(seconds=2))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert lekto.connect.await_count == 2

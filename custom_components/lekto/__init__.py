@@ -26,7 +26,7 @@ from pylekto import (
 )
 
 from .capabilities import Capability, capabilities, missing_rights, rights_text
-from .const import DOMAIN, MINIMUM_LEKTO, REQUIRED_RIGHTS
+from .const import DOMAIN, MINIMUM_LEKTO, REQUIRED_RIGHTS, RETRY_AFTER_MAX
 from .coordinator import LektoConfigEntry, LektoCoordinator
 from .repairs import note_issues
 from .services import async_setup_services
@@ -118,6 +118,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: LektoConfigEntry) -> Non
         ) from err
     try:
         me = await client.connect()
+    except LektoRateLimitError as err:
+        # A proxy that throttles waits as long as it asks, as the numbers and the stream do.
+        raise ConfigEntryNotReady(
+            translation_domain=DOMAIN,
+            translation_key="cannot_connect",
+            retry_after=None if err.retry_after is None else min(err.retry_after, RETRY_AFTER_MAX),
+        ) from err
     except LektoError as err:
         key = connect_error(err)
         raise SETUP_ERRORS[key](
