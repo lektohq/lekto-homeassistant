@@ -11,6 +11,9 @@ import pytest
 ROOT = Path(__file__).parent.parent
 MINIMUM = json.loads((ROOT / "hacs.json").read_text(encoding="utf-8"))["homeassistant"]
 SHORT = ".".join(MINIMUM.split(".")[:2])
+# A release ends at a digit, so one at a sentence's end counts and 2026.11.0.1 is no release.
+RELEASE = r"(?<![\d.])20[0-9]{2}\.[0-9]+(?:\.[0-9]+)?(?!\.?\d)"
+PAGES = sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / "docs").glob("*.md"))
 
 
 def _version(text: str) -> tuple[int, ...]:
@@ -40,15 +43,25 @@ def test_texts_name_the_minimum(path: str, text: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "path", ["README.md", "docs/installation.md", ".github/release-drafter.yml", "CLAUDE.md"]
+    ("text", "named"),
+    [
+        ("Tested with Home Assistant 2026.12.", ["2026.12"]),
+        ("Home Assistant 2026.11.0, or newer", ["2026.11.0"]),
+        ("Home Assistant 2026.11.0.1", []),
+        ("version 12026.11 and 2026.11a", ["2026.11"]),
+    ],
 )
+def test_a_release_is_found_where_it_stands(text: str, named: list[str]) -> None:
+    """A release at a sentence's end is found, one with a further part is not read in half."""
+    assert re.findall(RELEASE, text) == named
+
+
+@pytest.mark.parametrize("path", ["README.md", ".github/release-drafter.yml", "CLAUDE.md", *PAGES])
 def test_texts_name_no_other_release(path: str) -> None:
     """Each release of Home Assistant a text names is the minimum, none beside it."""
     text = (ROOT / path).read_text(encoding="utf-8")
 
-    named = set(re.findall(r"(?<![\d.])20[0-9]{2}\.[0-9]+(?:\.[0-9]+)?(?![\d.])", text))
-
-    assert named <= {SHORT, MINIMUM}
+    assert set(re.findall(RELEASE, text)) <= {SHORT, MINIMUM}
 
 
 def test_dev_group_pins_home_assistant_not_below_the_minimum() -> None:
