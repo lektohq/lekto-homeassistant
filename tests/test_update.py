@@ -142,7 +142,7 @@ async def test_replicas_reload_once(
             lekto.version.get.return_value = version(
                 lekto_version=lekto_version, latest=None, update_available=False
             )
-            await _next_update(hass, freezer)
+            await next_update(hass, freezer)
 
     reload.assert_called_once_with(config_entry.entry_id)
 

@@ -323,7 +323,7 @@ async def test_without_search_and_classifier(
         assert state.state != STATE_UNAVAILABLE
 
 
-@pytest.mark.usefixtures("loaded_entry")
+@pytest.mark.usefixtures("loaded")
 async def test_search_and_classifier_lost_logged(
     hass: HomeAssistant,
     lekto: MagicMock,
@@ -336,15 +336,15 @@ async def test_search_and_classifier_lost_logged(
     lekto.classifier.status.side_effect = unavailable
 
     with caplog.at_level(logging.INFO, "custom_components.lekto.coordinator"):
-        await _next_update(hass, freezer)
-        await _next_update(hass, freezer)
+        await next_update(hass, freezer)
+        await next_update(hass, freezer)
         state = hass.states.get("sensor.lekto_search_index_waiting")
         assert state is not None
         assert state.state == STATE_UNAVAILABLE
         lekto.search.status.side_effect = None
         lekto.classifier.status.side_effect = None
-        await _next_update(hass, freezer)
-        await _next_update(hass, freezer)
+        await next_update(hass, freezer)
+        await next_update(hass, freezer)
 
     assert [
         record.getMessage()

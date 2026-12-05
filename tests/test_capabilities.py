@@ -77,7 +77,7 @@ async def test_names_at_setup(
     hass: HomeAssistant, lekto: MagicMock, rights: list[str], fetched: int
 ) -> None:
     """The names the token may list are fetched at setup, before the first event needs them."""
-    _rights(lekto, rights)
+    answer_as(lekto, rights=rights)
 
     await setup_integration(hass, _entry())
     await hass.async_block_till_done(wait_background_tasks=True)
@@ -150,7 +150,7 @@ async def test_refused_without_lost_right(
 
 async def test_minimal_loses_required(hass: HomeAssistant, lekto: MagicMock) -> None:
     """A token with only the required rights that loses one sets the entry up again."""
-    _rights(lekto, MINIMAL)
+    answer_as(lekto, rights=MINIMAL)
     entry = _entry()
     await setup_integration(hass, entry)
     lekto.auth.me.return_value = me(rights=["documents:count"])
@@ -337,7 +337,7 @@ async def test_entity_keys(
 ) -> None:
     """The repair removes exactly the entities each capability brings."""
     rights = MINIMAL if capability is None else [*MINIMAL, *RIGHTS[capability]]
-    _rights(lekto, rights)
+    answer_as(lekto, rights=rights)
     entry = _entry()
 
     await setup_integration(hass, entry)
