@@ -199,18 +199,37 @@ async def test_upload_failed(
 
 
 @pytest.mark.usefixtures("media")
-async def test_upload_lekto_too_old(
-    hass: HomeAssistant, lekto: MagicMock, loaded: MockConfigEntry
+@pytest.mark.parametrize(
+    "case",
+    [
+        ("documents.upload", "upload", {"file": FILE}),
+        ("spaces.list", "upload", {"file": FILE, "space": "Household"}),
+        ("documents.count", "count", {}),
+        ("contacts.list", "count", {"contact": ["Example Energy"]}),
+        ("documents.page", "list_documents", {}),
+        ("mailboxes.list", "fetch_mail", {}),
+        ("mailboxes.fetch", "fetch_mail", {}),
+    ],
+)
+async def test_lekto_too_old(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    loaded: MockConfigEntry,
+    case: tuple[str, str, dict[str, Any]],
 ) -> None:
-    """A request the connected Lekto does not take yet says to update Lekto."""
-    message = "POST /documents with space_id needs Lekto 0.20.0 or newer; this is Lekto 0.19.1"
-    lekto.documents.upload.side_effect = LektoUnsupportedError(message)
+    """Every request of the actions the connected Lekto does not take yet says to update Lekto."""
+    failing, action, data = case
+    message = "A request needs Lekto 0.20.0 or newer; this is Lekto 0.19.1"
+    resource, method = failing.split(".")
+    getattr(getattr(lekto, resource), method).side_effect = LektoUnsupportedError(message)
+    loaded.runtime_data.names._fetched.clear()
 
     with pytest.raises(HomeAssistantError) as raised:
-        await _call(hass, loaded, "upload", file=FILE)
+        await _call(hass, loaded, action, **data)
 
     assert raised.value.translation_key == "lekto_too_old"
-    assert raised.value.translation_placeholders == {"error": message}
+    assert raised.value.translation_placeholders is not None
+    assert raised.value.translation_placeholders["error"] == message
 
 
 async def test_upload_not_local(hass: HomeAssistant, loaded: MockConfigEntry) -> None:

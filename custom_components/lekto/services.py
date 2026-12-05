@@ -335,7 +335,7 @@ async def _fetch_mail(call: ServiceCall) -> ServiceResponse:
         except LektoError as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
-                translation_key="fetch_failed",
+                translation_key=too_old_or(err, "fetch_failed"),
                 translation_placeholders={"mailbox": mailbox.name, "error": str(err)},
             ) from err
     return {"mailboxes": [mailbox.name for mailbox in chosen]}
