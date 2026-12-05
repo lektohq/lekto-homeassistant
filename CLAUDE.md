@@ -103,9 +103,9 @@ Every pull request carries exactly one category label from `.github/labels.yml` 
 `bugfix`, `enhancement`, `refactor`, `performance`, `maintenance`, `ci`, `documentation`,
 `dependencies`, `dev-deps`, `breaking-change`); a check fails without one, and the Release Drafter
 builds the release notes from them. Renovate (`renovate.json`, the hosted app) labels its own:
-`dependencies` (pylekto in `manifest.json`), `dev-deps` (development dependencies, Home Assistant
-and hassfest, the devcontainer, prek's hooks), `ci` (actions); it suggests a version 10 days after
-its release at the earliest.
+`dependencies` (pylekto in `manifest.json` and `pyproject.toml`, in one pull request), `dev-deps`
+(development dependencies, Home Assistant and hassfest, the devcontainer, prek's hooks), `ci`
+(actions); it suggests a version 10 days after its release at the earliest.
 The version bump follows the labels (`breaking-change` or `major`: major; `new-feature` or
 `minor`: minor; else patch). Tobi publishes and tags the release from the draft
 (`.knowledge/process/labels.md`).

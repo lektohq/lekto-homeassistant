@@ -8,6 +8,7 @@ check; the rules it checks through a flow or a setup are held by the tests of th
 import ast
 import json
 import re
+import tomllib
 from importlib import metadata
 from pathlib import Path
 
@@ -158,6 +159,28 @@ def test_requirements_typed() -> None:
     ]
 
     assert not untyped
+
+
+def test_tests_run_the_shipped_pylekto() -> None:
+    """The tests run the pylekto the manifest ships, and pyproject.toml pins that one too."""
+    manifest = json.loads((INTEGRATION / "manifest.json").read_text(encoding="utf-8"))
+    pyproject = INTEGRATION.parent.parent / "pyproject.toml"
+    project = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+
+    shipped = {
+        version
+        for requirement in manifest["requirements"]
+        for name, _, version in [requirement.partition("==")]
+        if name == "pylekto"
+    }
+    pinned = [
+        requirement
+        for requirement in project["dependency-groups"]["dev"]
+        if re.match(r"pylekto\b", requirement)
+    ]
+
+    assert shipped == {metadata.version("pylekto")}
+    assert pinned == [f"pylekto=={metadata.version('pylekto')}"]
 
 
 def test_the_documentation_names_the_oldest_lekto() -> None:

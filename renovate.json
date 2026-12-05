@@ -40,6 +40,16 @@
       ]
     },
     {
+      "description": "pylekto: the manifest and the dev group of pyproject.toml in one pull request, so the tests run what users get",
+      "matchPackageNames": [
+        "pylekto"
+      ],
+      "groupName": "pylekto",
+      "labels": [
+        "dependencies"
+      ]
+    },
+    {
       "description": "The devcontainer: its Dockerfile, the hooks of prek and Claude Code",
       "matchFileNames": [
         ".devcontainer/**",
