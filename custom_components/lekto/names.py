@@ -97,11 +97,14 @@ class LektoNames:
     async def ids(self, kind: Kind, name: str) -> list[UUID]:
         """Return the ids of everything of ``kind`` called ``name``, whatever its case.
 
-        A name not found fetches the names again, unless they were fetched a minute ago.
+        A name not found fetches the names again, unless they were fetched a minute ago. Where
+        Lekto could not be asked, its error is raised: the name may be one made since.
         """
         found = self._ids(await self._get(kind, MAX_AGE), name)
         if not found:
             found = self._ids(await self._get(kind, MIN_AGE), name)
+        if not found and kind in self._failed:
+            raise self._failed[kind][1].with_traceback(None)
         return found
 
     async def name(self, kind: Kind, item_id: UUID) -> str | None:

@@ -4,6 +4,7 @@ import json
 import re
 from datetime import date
 from pathlib import Path
+from time import monotonic
 from typing import TYPE_CHECKING, Any
 from unittest.mock import MagicMock, patch
 from uuid import UUID
@@ -29,6 +30,7 @@ from pylekto.models import Problem, TagOut
 
 from custom_components.lekto.capabilities import RIGHTS, Capability
 from custom_components.lekto.const import DOMAIN, EVENT_FIELDS
+from custom_components.lekto.names import MIN_AGE, Kind
 from custom_components.lekto.services import (
     ACCEPT,
     COUNT_SCHEMA,
@@ -589,6 +591,31 @@ async def test_count_unknown_name(hass: HomeAssistant, loaded: MockConfigEntry) 
         await _call(hass, loaded, "count", contact=["Nobody"])
 
     assert raised.value.translation_key == "unknown_name"
+
+
+@pytest.mark.parametrize(
+    ("asking", "key"),
+    [(LektoConnectionError("refused"), "action_failed"), (None, "unknown_name")],
+    ids=["Lekto cannot be asked", "Lekto answered"],
+)
+async def test_count_new_name_later(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    loaded: MockConfigEntry,
+    asking: LektoConnectionError | None,
+    key: str,
+) -> None:
+    """A name not known after a refetch is unknown only when Lekto could be asked."""
+    now = [monotonic()]
+    with patch("custom_components.lekto.names.monotonic", lambda: now[0]):
+        await loaded.runtime_data.names.ids(Kind.TAG, "Car")
+        now[0] += MIN_AGE + 1
+        lekto.tags.list.side_effect = asking
+
+        with pytest.raises(HomeAssistantError) as raised:
+            await _call(hass, loaded, "count", tag=["Tax 2026"])
+
+    assert raised.value.translation_key == key
 
 
 async def test_count_name_without_rights(
