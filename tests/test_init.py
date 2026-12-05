@@ -30,7 +30,7 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from custom_components.lekto import connect_error
 from custom_components.lekto.const import DOMAIN, MINIMUM_LEKTO
 
-from . import setup_integration
+from . import next_update, setup_integration
 from .const import ENTRY_DATA, INSTANCE_ID, NEW_URL, TOKEN, URL, me
 
 if TYPE_CHECKING:
@@ -60,6 +60,25 @@ CONNECT_ERRORS: list[tuple[LektoError, str]] = [
 ]
 
 
+# What the setup makes of each error: a later try, no further try, or a new token.
+SETUP_STATES: dict[type[LektoError], ConfigEntryState] = {
+    LektoError: ConfigEntryState.SETUP_RETRY,
+    LektoConnectionError: ConfigEntryState.SETUP_RETRY,
+    LektoTimeoutError: ConfigEntryState.SETUP_RETRY,
+    LektoResponseError: ConfigEntryState.SETUP_ERROR,
+    LektoApiError: ConfigEntryState.SETUP_RETRY,
+    LektoAuthenticationError: ConfigEntryState.SETUP_ERROR,
+    LektoForbiddenError: ConfigEntryState.SETUP_ERROR,
+    LektoNotFoundError: ConfigEntryState.SETUP_RETRY,
+    LektoConflictError: ConfigEntryState.SETUP_RETRY,
+    LektoValidationError: ConfigEntryState.SETUP_RETRY,
+    LektoRateLimitError: ConfigEntryState.SETUP_RETRY,
+    LektoServerError: ConfigEntryState.SETUP_RETRY,
+    LektoUnsupportedError: ConfigEntryState.SETUP_RETRY,
+    WebhookVerificationError: ConfigEntryState.SETUP_RETRY,
+}
+
+
 def _subclasses(cls: type[LektoError]) -> set[type[LektoError]]:
     """Return a class with every class below it."""
     return {cls}.union(*(_subclasses(sub) for sub in cls.__subclasses__()))
@@ -79,6 +98,11 @@ def test_connect_errors_cover_pylekto() -> None:
     named = {type(error) for error, _ in CONNECT_ERRORS}
 
     assert named == _subclasses(LektoError)
+
+
+def test_setup_states_cover_pylekto() -> None:
+    """Every error pylekto has is named with what the setup makes of it."""
+    assert set(SETUP_STATES) == _subclasses(LektoError)
 
 
 @pytest.mark.parametrize(("error", "key"), CONNECT_ERRORS)
@@ -122,7 +146,7 @@ async def test_setup_and_unload(
         ),
         (
             LektoNotFoundError(Problem(title="Not Found", status=404)),
-            (ConfigEntryState.SETUP_ERROR, "unsupported", {"minimum": MINIMUM_LEKTO}),
+            (ConfigEntryState.SETUP_RETRY, "unsupported", {"minimum": MINIMUM_LEKTO}),
         ),
         (
             LektoConnectionError("refused"),
@@ -147,6 +171,42 @@ async def test_setup_error(
         config_entry.error_reason_translation_key,
         config_entry.error_reason_translation_placeholders,
     ) == expected
+
+
+@pytest.mark.parametrize("error", [error for error, _ in CONNECT_ERRORS], ids=repr)
+async def test_setup_state_per_error(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    config_entry: MockConfigEntry,
+    error: LektoError,
+) -> None:
+    """Only an answer that is no Lekto's, or a refused token, ends the setup for good."""
+    lekto.connect.side_effect = error
+
+    await setup_integration(hass, config_entry)
+
+    assert config_entry.state is SETUP_STATES[type(error)]
+
+
+async def test_setup_retries_a_refusal_while_lekto_starts(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A proxy answers 404 until Lekto is healthy: the entry loads by itself, with its message."""
+    lekto.connect.side_effect = [
+        LektoNotFoundError(Problem(title="Not Found", status=404)),
+        lekto.connect.return_value,
+    ]
+    await setup_integration(hass, config_entry)
+    waiting = (config_entry.state, config_entry.error_reason_translation_key)
+    assert waiting == (ConfigEntryState.SETUP_RETRY, "unsupported")
+    assert config_entry.error_reason_translation_placeholders == {"minimum": MINIMUM_LEKTO}
+
+    await next_update(hass, freezer)
+
+    assert config_entry.state is ConfigEntryState.LOADED
 
 
 @pytest.mark.parametrize(

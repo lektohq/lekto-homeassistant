@@ -127,7 +127,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: LektoConfigEntry) -> Non
         ) from err
     except LektoError as err:
         key = connect_error(err)
-        raise SETUP_ERRORS[key](
+        error = SETUP_ERRORS[key]
+        if isinstance(err, LektoApiError) and key == "unsupported":
+            # A proxy answers such a refusal, a 404 mostly, while Lekto starts behind it.
+            error = ConfigEntryNotReady
+        raise error(
             translation_domain=DOMAIN,
             translation_key=key,
             translation_placeholders=_setup_placeholders(key),
