@@ -19,7 +19,7 @@ IMAGE = re.compile(r"^\s*(?:[A-Z_]*IMAGE|image|container):\s*(\S+)\s*(?:#.*)?$")
 PINNED_IMAGE = re.compile(r"[^@:\s]+(?::\d+)?[^@\s]*:[^@\s]+@sha256:[0-9a-f]{64}")
 CHECKOUT = re.compile(r"^(\s*)(-\s+)?uses:\s*actions/checkout@")
 DASH = re.compile(r"^(\s*)-\s")
-# A command that takes an image, which then comes from a variable or is pinned, whatever its registry.
+# Whatever the registry: a tag alone can be moved.
 COMMAND = re.compile(r"\bdocker\s+(?:(?:container|image)\s+)?(?:run|pull|create)\b")
 VARIABLE = re.compile(r"\$\{?[A-Za-z_]*IMAGE\}?")
 SEPARATOR = re.compile(r"&&|\|\||;|\|")
@@ -73,7 +73,7 @@ def _indent(line: str) -> int:
 
 
 def checkouts_keeping_the_token_in(lines: list[str]) -> list[int]:
-    """The numbers of the checkouts among `lines` without `persist-credentials: false` in their step."""
+    """The numbers of the checkouts among `lines` without `persist-credentials: false`."""
     found = []
     for number, line in enumerate(lines):
         match = CHECKOUT.match(line)
@@ -175,11 +175,9 @@ class PinnedActionsTest(unittest.TestCase):
 
     def test_an_image_in_a_command_has_its_tag_and_digest(self) -> None:
         digest = "sha256:" + "0123456789abcdef" * 4
+        pinned = f"ghcr.io/home-assistant/hassfest:2026.11.0@{digest}"
         for line, unpinned in [
-            (
-                f'      - run: docker run --rm "ghcr.io/home-assistant/hassfest:2026.11.0@{digest}"',
-                False,
-            ),
+            (f'      - run: docker run --rm "{pinned}"', False),
             ("      - run: docker run --rm ghcr.io/home-assistant/hassfest:latest", True),
             ("      - run: docker run --rm homeassistant/hassfest:latest", True),
             ("      - run: docker run --rm alpine:3.20 true", True),
