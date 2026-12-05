@@ -60,8 +60,9 @@ jobs:
       - run: uv run pytest
 
   # The same tests against the oldest Home Assistant hacs.json allows, the one source of the minimum;
-  # the job above runs the release of uv.lock, which Renovate raises. The first command fails when
-  # --with did not install exactly that version.
+  # the job above runs the release pyproject.toml pins and uv.lock holds, which Renovate raises
+  # together. --with overrides that pin; the first command fails when it did not install exactly
+  # the minimum.
   tests-minimum:
     name: tests (minimum Home Assistant)
     runs-on: ubuntu-latest
@@ -80,9 +81,10 @@ jobs:
 
   # Home Assistant's own check of the integration (manifest, brand, translations, services). It
   # skips the quality scale of a custom integration: tests/test_quality_scale.py holds that.
-  # The image of the release the tests run against; the action home-assistant/actions/hassfest
+  # The image of the release the tests run against (a test holds its tag equal to the Home
+  # Assistant of uv.lock); the action home-assistant/actions/hassfest
   # runs the same image, but untagged and from a branch without versions. The digest stands beside
-  # the tag, as a tag can be moved; Renovate raises both.
+  # the tag, as a tag can be moved; Renovate raises both with the pin of pytest-homeassistant.
   hassfest:
     runs-on: ubuntu-latest
     timeout-minutes: 10

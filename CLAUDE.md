@@ -59,10 +59,12 @@ fails on a tag.
   yet (`LektoUnsupportedError`) fails as `lekto_too_old`. The documentation names the minimum as
   "Lekto X or newer"; a test keeps it equal to `MINIMUM_LEKTO`.
 - Home Assistant comes with `pytest-homeassistant`, one package per Home Assistant release, which
-  pins `homeassistant` exactly; Renovate raises it together with the image of hassfest.
+  pins `homeassistant` exactly. The dev group pins `pytest-homeassistant` exactly too, and a test
+  holds the tag of the image of hassfest equal to `homeassistant` in `uv.lock`, so the upkeep of
+  the lock cannot raise Home Assistant alone; Renovate raises pin, lock and image together.
 - The minimum Home Assistant stays as it is until Tobi raises it; `hacs.json` is its one source,
-  and a test ties the README, `docs/installation.md`, `.github/release-drafter.yml` and the lower
-  bound in `pyproject.toml` to it. CI tests twice: against `uv.lock` (the newest release) and, in
+  and a test ties the README, `docs/installation.md`, `.github/release-drafter.yml` and the pin
+  in `pyproject.toml`, which is not below it, to it. CI tests twice: against `uv.lock` (the newest release) and, in
   `tests-minimum`, against the minimum of `hacs.json`.
 - The integration aims at the highest tier of Home Assistant's quality scale (Platinum);
   `quality_scale.yaml` holds the state of every rule. Nobody else checks the tier: a rule is
@@ -92,7 +94,7 @@ fails on a tag.
 - No suppressions (`# noqa`, `# type: ignore` and the like): fix the cause. Only `# noqa: F401` on
   a re-export in an `__init__.py` is allowed without asking.
 - Dependencies in `pyproject.toml` state lower bounds only, except pylekto (pinned as in
-  `manifest.json`); `uv.lock` pins the development environment. New dependencies need
+  `manifest.json`) and `pytest-homeassistant` (pinned exactly); `uv.lock` pins the development environment. New dependencies need
   agreement first.
 - This repository will be public: every value in code, tests, fixtures, commits and pull requests
   is made up. No real names, companies, IBANs, addresses, numbers, hosts or tokens.

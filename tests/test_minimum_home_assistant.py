@@ -51,17 +51,31 @@ def test_texts_name_no_other_release(path: str) -> None:
     assert named <= {SHORT, MINIMUM}
 
 
-def test_dev_group_starts_at_the_minimum() -> None:
-    """The lower bound of the Home Assistant in the dev group is the minimum."""
+def test_dev_group_pins_home_assistant_not_below_the_minimum() -> None:
+    """The dev group pins pytest-homeassistant exactly, at the minimum or newer."""
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 
-    bounds = [
+    pins = [
         requirement
         for requirement in project["dependency-groups"]["dev"]
         if re.match(r"pytest-homeassistant\b", requirement)
     ]
 
-    assert bounds == [f"pytest-homeassistant>={MINIMUM}"]
+    assert len(pins) == 1
+    pinned = re.fullmatch(r"pytest-homeassistant==([0-9.]+)", pins[0])
+    assert pinned is not None
+    assert _version(pinned[1]) >= _version(MINIMUM)
+
+
+def test_hassfest_image_is_the_locked_release() -> None:
+    """The tag of the hassfest image is the Home Assistant of uv.lock."""
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    image = re.search(r"HASSFEST_IMAGE: \S+:([^:@\s]+)@", workflow)
+    lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
+    locked = {package["name"]: package["version"] for package in lock["package"]}
+
+    assert image is not None
+    assert image[1] == locked["homeassistant"]
 
 
 def test_the_lock_is_not_older_than_the_minimum() -> None:

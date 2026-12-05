@@ -23,9 +23,9 @@ dev = [
     # Exactly the pylekto manifest.json ships, so the tests run what users get.
     "pylekto==0.17.1",
     "pytest-cov>=7.1.0",
-    # Home Assistant with the fixtures of its own tests; the lower bound is the minimum in hacs.json,
-    # uv.lock the newest release the tests run against.
-    "pytest-homeassistant>=2026.11.0",
+    # Exactly the Home Assistant the tests run against, which the image of hassfest in ci.yml checks
+    # too; Renovate raises both together. The minimum lives in hacs.json.
+    "pytest-homeassistant==2026.11.0",
     "ruff>=0.17.3",
     "typos>=1.51.1",
     "yamllint>=1.38.0",
