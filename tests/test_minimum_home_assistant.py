@@ -28,6 +28,8 @@ def test_minimum_is_a_release() -> None:
         ("README.md", f"Home Assistant {SHORT} or newer"),
         ("docs/installation.md", f"Home Assistant {SHORT} or newer"),
         (".github/release-drafter.yml", f"Home Assistant ({SHORT} or later)"),
+        ("CLAUDE.md", f"Home Assistant {SHORT} or newer"),
+        ("CLAUDE.md", f"Home Assistant from {MINIMUM}"),
     ],
 )
 def test_texts_name_the_minimum(path: str, text: str) -> None:
@@ -35,6 +37,18 @@ def test_texts_name_the_minimum(path: str, text: str) -> None:
     words = " ".join((ROOT / path).read_text(encoding="utf-8").split())
 
     assert text in words
+
+
+@pytest.mark.parametrize(
+    "path", ["README.md", "docs/installation.md", ".github/release-drafter.yml", "CLAUDE.md"]
+)
+def test_texts_name_no_other_release(path: str) -> None:
+    """Each release of Home Assistant a text names is the minimum, none beside it."""
+    text = (ROOT / path).read_text(encoding="utf-8")
+
+    named = set(re.findall(r"(?<![\d.])20[0-9]{2}\.[0-9]+(?:\.[0-9]+)?(?![\d.])", text))
+
+    assert named <= {SHORT, MINIMUM}
 
 
 def test_dev_group_starts_at_the_minimum() -> None:
