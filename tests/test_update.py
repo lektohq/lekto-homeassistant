@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
-from . import next_update, setup_integration
+from . import answer_as, next_update, setup_integration
 from .const import INSTANCE_ID, me, version
 
 if TYPE_CHECKING:
@@ -100,8 +100,7 @@ async def test_without_right(
 ) -> None:
     """Without ``system:read`` there is no update entity, and nothing asks for the version."""
     rights = [r for r in me().rights if r != "system:read"]
-    lekto.connect.return_value = me(rights=rights)
-    lekto.auth.me.return_value = me(rights=rights)
+    answer_as(lekto, rights=rights)
 
     await setup_integration(hass, config_entry)
 

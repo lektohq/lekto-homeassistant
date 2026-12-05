@@ -13,7 +13,7 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.lekto.const import DOMAIN, MINIMUM_LEKTO
 
-from . import answer_as, setup_integration
+from . import answer_as, next_update, setup_integration
 from .const import me, version
 
 if TYPE_CHECKING:
@@ -85,8 +85,7 @@ async def test_gone_once_it_fits(
     issues = ir.async_get(hass)
     assert issues.async_get_issue(DOMAIN, ISSUE.format(config_entry.entry_id)) is not None
     rights = [r for r in me().rights if r != "system:read"]
-    lekto.connect.return_value = me(rights=rights)
-    lekto.auth.me.return_value = me(rights=rights)
+    answer_as(lekto, rights=rights)
 
     await hass.config_entries.async_reload(config_entry.entry_id)
     await hass.async_block_till_done()
@@ -102,8 +101,7 @@ async def test_older_lekto_lacks_what_is_read(
     freezer: FrozenDateTimeFactory,
 ) -> None:
     """An older Lekto that lacks what the integration reads: no setup until it is updated."""
-    lekto.connect.return_value = me(lekto_version="0.17.3", api_version="0.9")
-    lekto.auth.me.return_value = me(lekto_version="0.17.3", api_version="0.9")
+    answer_as(lekto, lekto_version="0.17.3", api_version="0.9")
     lekto.inbox.summary.side_effect = LektoResponseError(
         "Lekto's answer to GET /api/v1/inbox/summary is no InboxSummaryOut"
     )
@@ -117,9 +115,7 @@ async def test_older_lekto_lacks_what_is_read(
     assert issue is not None
     assert issue.translation_key == "lekto_older"
 
-    answer_as(lekto, api_version=API_VERSION)
-    lekto.connect.return_value = me()
-    lekto.auth.me.return_value = me()
+    answer_as(lekto)
     lekto.inbox.summary.side_effect = None
     freezer.tick(timedelta(seconds=10))
     async_fire_time_changed(hass)
@@ -148,9 +144,7 @@ async def test_a_request_lekto_does_not_take_yet(
 async def _minutes_pass(hass: HomeAssistant, freezer: FrozenDateTimeFactory, minutes: int) -> None:
     """Let the numbers and any try of the setup run as often as they would in ``minutes``."""
     for _ in range(minutes):
-        freezer.tick(timedelta(seconds=61))
-        async_fire_time_changed(hass)
-        await hass.async_block_till_done(wait_background_tasks=True)
+        await next_update(hass, freezer)
 
 
 async def test_unreadable_lekto_waits_for_a_reload(
