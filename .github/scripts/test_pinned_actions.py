@@ -15,11 +15,13 @@ WORKFLOWS = Path(__file__).resolve().parents[1] / "workflows"
 USES = re.compile(r"^\s*(?:-\s+)?uses:\s*(\S+)(.*)$")
 PINNED = re.compile(r"[^@\s]+@[0-9a-f]{40}")
 VERSION = re.compile(r"\s+#\s*v\d+(?:\.\d+){0,2}\s*")
-IMAGE = re.compile(r"^\s*(?:[A-Z_]*IMAGE|image):\s*(\S+)\s*$")
+IMAGE = re.compile(r"^\s*(?:[A-Z_]*IMAGE|image|container):\s*(\S+)\s*$")
 PINNED_IMAGE = re.compile(r"[^@:\s]+(?::\d+)?[^@\s]*:[^@\s]+@sha256:[0-9a-f]{64}")
 CHECKOUT = re.compile(r"^(\s*)(-\s+)?uses:\s*actions/checkout@")
 DASH = re.compile(r"^(\s*)-\s")
-# An image named in a command: a registry path, as `docker run` takes it.
+# A command that takes an image, which then comes from a variable or is pinned, whatever its registry.
+COMMAND = re.compile(r"\bdocker\s+(?:run|pull|create)\b")
+VARIABLE = re.compile(r"\$\{?[A-Za-z_]*IMAGE\}?")
 REGISTRY_IMAGE = re.compile(r"(?:ghcr\.io|docker\.io|quay\.io|gcr\.io)/[^\s\"']+")
 
 
@@ -40,7 +42,11 @@ def unpinned_images(lines: list[str]) -> list[int]:
     for number, line in enumerate(lines, 1):
         if line.lstrip().startswith("#") or IMAGE.match(line):
             continue
-        if any(not PINNED_IMAGE.fullmatch(image) for image in REGISTRY_IMAGE.findall(line)):
+        words = [word.strip("\"'") for word in line.split()]
+        if any(not PINNED_IMAGE.fullmatch(image) for image in REGISTRY_IMAGE.findall(line)) or (
+            COMMAND.search(line)
+            and not any(VARIABLE.fullmatch(word) or PINNED_IMAGE.fullmatch(word) for word in words)
+        ):
             found.append(number)
     return found
 
@@ -169,12 +175,27 @@ class PinnedActionsTest(unittest.TestCase):
                 False,
             ),
             ("      - run: docker run --rm ghcr.io/home-assistant/hassfest:latest", True),
+            ("      - run: docker run --rm homeassistant/hassfest:latest", True),
+            ("      - run: docker run --rm alpine:3.20 true", True),
+            ("      - run: docker run --rm mcr.microsoft.com/devcontainers/python:3.14", True),
+            ("      - run: docker pull alpine", True),
+            ("      - run: docker create ${HASSFEST_IMAGE}", False),
             (f"      - run: docker run --rm ghcr.io/home-assistant/hassfest@{digest}", True),
             ('      - run: docker run --rm "$HASSFEST_IMAGE"', False),
             ("      # renovate: datasource=docker depName=ghcr.io/home-assistant/hassfest", False),
             ("      HASSFEST_IMAGE: ghcr.io/home-assistant/hassfest:latest", False),
         ]:
             self.assertEqual(bool(unpinned_images([line])), unpinned, line)
+
+    def test_a_container_is_read_like_an_image(self) -> None:
+        digest = "sha256:" + "0123456789abcdef" * 4
+        for line, pinned in [
+            (f"    container: python:3.14-slim@{digest}", True),
+            ("    container: python:3.14-slim", False),
+        ]:
+            match = IMAGE.match(line)
+            assert match is not None
+            self.assertEqual(bool(PINNED_IMAGE.fullmatch(match[1])), pinned, line)
 
     def test_no_command_names_an_unpinned_image(self) -> None:
         self.assertEqual(
