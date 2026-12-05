@@ -2,7 +2,9 @@
 
 import asyncio
 import logging
+import time
 from contextlib import suppress
+from itertools import pairwise
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from unittest.mock import AsyncMock, patch
@@ -21,6 +23,7 @@ from pylekto import (
     LektoTimeoutError,
 )
 from pylekto.models import EventMessage, Problem
+from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.lekto.const import DOMAIN, RETRY_AFTER_MAX
 from custom_components.lekto.coordinator import UPDATE_INTERVAL, LektoCoordinator
@@ -378,16 +381,59 @@ async def _flows_after_numbers(hass: HomeAssistant, entry: MockConfigEntry, with
 async def test_numbers_end_the_wait(
     hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry
 ) -> None:
-    """Numbers fetched while the stream is lost show Lekto answers: the stream tries at once."""
+    """Numbers back after a failed fetch show Lekto answers: the stream tries at once."""
     lekto.events.listen.side_effect = streams(LektoConnectionError("refused"), [])
 
-    with patch("custom_components.lekto.stream.sleep", lambda _: asyncio.Event().wait()):
+    with (
+        patch("custom_components.lekto.stream.sleep", lambda _: asyncio.Event().wait()),
+        patch.object(LektoCoordinator, "async_request_refresh", AsyncMock()) as refresh,
+    ):
         await _set_up(hass, config_entry)
         assert not config_entry.runtime_data.stream.connected
+        lekto.inbox.summary.side_effect = LektoConnectionError("refused")
+        await config_entry.runtime_data.async_refresh()
+        lekto.inbox.summary.side_effect = None
 
         assert await _flows_after_numbers(hass, config_entry, within=1)
 
     assert lekto.events.listen.call_count == 2
+    # The numbers that woke the stream are not fetched a second time before the try.
+    refresh.assert_not_awaited()
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def test_stream_held_by_a_proxy(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Numbers that keep coming do not hasten a stream that a proxy holds back."""
+    tries: list[float] = []
+
+    class Held:
+        def __aiter__(self) -> Held:
+            return self
+
+        async def __anext__(self) -> EventMessage:
+            tries.append(time.monotonic())
+            await asyncio.sleep(30)
+            msg = "read timed out"
+            raise LektoTimeoutError(msg)
+
+    lekto.events.listen.side_effect = lambda **_filters: Held()
+    await setup_integration(hass, config_entry)
+    for _ in range(30 * 12):
+        freezer.tick(5)
+        async_fire_time_changed(hass)
+        for _ in range(20):
+            await asyncio.sleep(0)
+        await hass.async_block_till_done()
+
+    gaps = [round(later - earlier) for earlier, later in pairwise(tries)]
+    assert gaps == [35, 40, 50, 70, 110, 190, 330, 330, 330]
+    # The sensors' own fetches are one a minute; each try adds at most one.
+    assert lekto.inbox.summary.await_count <= 31 + len(tries)
     assert await hass.config_entries.async_unload(config_entry.entry_id)
 
 
@@ -395,9 +441,10 @@ async def test_numbers_end_the_wait(
     ("loss", "numbers"),
     [
         (LektoConnectionError("refused"), LektoConnectionError("refused")),
+        (LektoConnectionError("refused"), None),
         (LektoRateLimitError(Problem(title="Too Many Requests", status=429), 42.0), None),
     ],
-    ids=["numbers fail", "Lekto asked to wait"],
+    ids=["numbers fail", "numbers never failed", "Lekto asked to wait"],
 )
 async def test_wait_not_ended(
     hass: HomeAssistant,
@@ -406,7 +453,7 @@ async def test_wait_not_ended(
     loss: LektoError,
     numbers: LektoError | None,
 ) -> None:
-    """Numbers that fail end no wait, and numbers that come end no wait Lekto asked for."""
+    """Numbers that fail or never failed end no wait, nor do they end one Lekto asked for."""
     lekto.events.listen.side_effect = streams(loss, [])
 
     with patch("custom_components.lekto.stream.sleep", lambda _: asyncio.Event().wait()):

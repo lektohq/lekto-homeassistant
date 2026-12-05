@@ -75,8 +75,8 @@ fails on a tag.
 - The document event follows the event stream, not the numbers: unavailable from a loss until
   pylekto's `on_connected` (the stream's first line), which also logs the return; an event taken
   before a loss still shows first. The wait before the next try starts short again only after a
-  stream that flowed for more than five seconds, and ends when the numbers come meanwhile
-  (`LektoStream.wake`), unless Lekto asked for it; Lekto's `Retry-After` counts for a day at most
+  stream that flowed for more than five seconds, and ends when the numbers come back after a failure meanwhile
+  (`LektoStream.wake`, which skips the fetch before that try), unless Lekto asked for it; Lekto's `Retry-After` counts for a day at most
   (`RETRY_AFTER_MAX`), for connecting, the stream and the numbers alike. The documented triggers
   skip changes from `unavailable` alone: Home Assistant restores no time of the last event from an
   entity that was unavailable, so the next event comes from `unknown`. Entities of the numbers

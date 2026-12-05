@@ -8,6 +8,7 @@ from uuid import UUID
 import pytest
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, EventStateChangedData, State, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_state_change_event
 from pylekto import LektoConnectionError
 from pylekto.models import EventMessage
@@ -15,6 +16,7 @@ from pytest_homeassistant.common import mock_restore_cache_with_extra_data
 
 from custom_components.lekto.const import CONF_EVENT_FIELDS, EVENT_FIELDS
 from custom_components.lekto.event import LektoDocumentEvent, document_fields
+from custom_components.lekto.stream import connection_signal
 
 from . import setup_integration
 from .const import DOCUMENT_ID, document, event, me, streams
@@ -254,7 +256,7 @@ async def test_event_that_fails_is_no_longer_taken(
         raise RuntimeError(message)
 
     lekto.documents.get.side_effect = get
-    # The numbers the event fetches end the wait; the next try fails as well.
+    # The reloaded stream's first try fails; numbers back after a failed fetch end its wait.
     lekto.events.listen.side_effect = streams(
         [event("document.received"), LektoConnectionError("broken off")],
         LektoConnectionError("refused"),
@@ -290,7 +292,7 @@ async def test_event_after_a_reload_while_lost(
         assert new is not None
         changes.append((old.state if old else None, new.state))
 
-    # The numbers the event fetches end the wait; the next try fails as well.
+    # The reloaded stream's first try fails; numbers back after a failed fetch end its wait.
     lekto.events.listen.side_effect = streams(
         [event("document.received"), LektoConnectionError("broken off")],
         LektoConnectionError("refused"),
@@ -303,6 +305,20 @@ async def test_event_after_a_reload_while_lost(
         async_track_state_change_event(hass, ENTITY_ID, changed)
         assert await hass.config_entries.async_reload(config_entry.entry_id)
         await hass.async_block_till_done()
+        flows = asyncio.Event()
+
+        @callback
+        def note() -> None:
+            flows.set()
+
+        async_dispatcher_connect(hass, connection_signal(config_entry), note)
+        coordinator = config_entry.runtime_data
+        lekto.inbox.summary.side_effect = LektoConnectionError("refused")
+        await coordinator.async_refresh()
+        lekto.inbox.summary.side_effect = None
+        await coordinator.async_refresh()
+        async with asyncio.timeout(1):
+            await flows.wait()
 
     assert lost is not None
     assert lost.state == STATE_UNAVAILABLE

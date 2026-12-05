@@ -158,8 +158,9 @@ class LektoCoordinator(DataUpdateCoordinator[LektoData]):
         ):
             self._reloading = True
             self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
-        # Lekto answers: a lost stream tries again at once, as events missed meanwhile are lost.
-        self.stream.wake()
+        # Numbers back after a failed fetch: a lost stream tries at once, as events missed are lost.
+        if not self.last_update_success:
+            self.stream.wake()
         return LektoData(inbox=inbox, documents=count.total, health=health, diagnostics=diagnostics)
 
     def _wait(self, err: LektoError) -> float | None:

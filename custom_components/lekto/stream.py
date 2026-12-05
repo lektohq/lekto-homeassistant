@@ -98,26 +98,33 @@ class LektoStream:
                 self._lose(err)
             else:
                 self._lose("Lekto ended it")
-            await self._pause(asked=asked)
+            woken = await self._pause(asked=asked)
             self._retry = min(self._retry * 2, RETRY_LAST)
-            await coordinator.async_request_refresh()
+            # The numbers that woke it came a moment ago.
+            if not woken:
+                await coordinator.async_request_refresh()
 
-    async def _pause(self, *, asked: bool) -> None:
-        """Wait before the next try; a wait Lekto asked for is not cut short by ``wake``."""
+    async def _pause(self, *, asked: bool) -> bool:
+        """Wait before the next try and say whether ``wake`` cut it short.
+
+        A wait Lekto asked for is not cut short.
+        """
         if asked:
             await sleep(self._retry)
-            return
+            return False
         # A timeout that never comes by itself: wake() reschedules it to end the wait now.
         try:
             with suppress(TimeoutError):
-                async with timeout(None) as self._waiting:
+                async with timeout(None) as waiting:
+                    self._waiting = waiting
                     await sleep(self._retry)
+            return waiting.expired()
         finally:
             self._waiting = None
 
     @callback
     def wake(self) -> None:
-        """End the wait before the next try: the numbers came, so Lekto answers again."""
+        """End the wait before the next try: the numbers came back, so Lekto answers again."""
         if self._waiting is not None and not self._waiting.expired():
             self._waiting.reschedule(0)
 
