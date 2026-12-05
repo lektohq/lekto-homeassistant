@@ -440,9 +440,12 @@ async def test_stream_held_by_a_proxy(
 @pytest.mark.parametrize(
     ("loss", "numbers"),
     [
-        (LektoConnectionError("refused"), LektoConnectionError("refused")),
-        (LektoConnectionError("refused"), None),
-        (LektoRateLimitError(Problem(title="Too Many Requests", status=429), 42.0), None),
+        (LektoConnectionError("refused"), (LektoConnectionError("refused"),)),
+        (LektoConnectionError("refused"), (None,)),
+        (
+            LektoRateLimitError(Problem(title="Too Many Requests", status=429), 42.0),
+            (LektoConnectionError("refused"), None),
+        ),
     ],
     ids=["numbers fail", "numbers never failed", "Lekto asked to wait"],
 )
@@ -451,14 +454,18 @@ async def test_wait_not_ended(
     lekto: MagicMock,
     config_entry: MockConfigEntry,
     loss: LektoError,
-    numbers: LektoError | None,
+    numbers: tuple[LektoError | None, ...],
 ) -> None:
     """Numbers that fail or never failed end no wait, nor do they end one Lekto asked for."""
     lekto.events.listen.side_effect = streams(loss, [])
 
     with patch("custom_components.lekto.stream.sleep", lambda _: asyncio.Event().wait()):
         await _set_up(hass, config_entry)
-        lekto.inbox.summary.side_effect = numbers
+        # Numbers that fail and come back would wake a wait that Lekto did not ask for.
+        for before in numbers[:-1]:
+            lekto.inbox.summary.side_effect = before
+            await config_entry.runtime_data.async_refresh()
+        lekto.inbox.summary.side_effect = numbers[-1]
 
         assert not await _flows_after_numbers(hass, config_entry, within=0.1)
 
