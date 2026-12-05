@@ -11,6 +11,7 @@ from uuid import UUID
 import probatio
 import pytest
 from homeassistant.components.media_source import Unresolvable
+from homeassistant.const import ATTR_CONFIG_ENTRY_ID
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.selector import MediaSelector
@@ -765,7 +766,7 @@ async def test_list_processing_and_unnamed(
 
 def _selector(key: str, validator: Any) -> dict[str, Any]:
     """Return the selector, with the settings it must have, that offers what ``validator`` takes."""
-    if key == "config_entry_id":
+    if key == ATTR_CONFIG_ENTRY_ID:
         return {"config_entry": {"integration": DOMAIN}}
     if isinstance(validator, MediaSelector):
         return {"media": {"accept": validator.config["accept"]}}

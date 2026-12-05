@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 import probatio
 from homeassistant.components.media_source import MediaSourceError, async_resolve_media
-from homeassistant.const import CONF_NAME, CONF_URL
+from homeassistant.const import ATTR_CONFIG_ENTRY_ID, CONF_NAME, CONF_URL
 from homeassistant.core import (
     HomeAssistant,
     ServiceCall,
@@ -36,7 +36,6 @@ if TYPE_CHECKING:
 
     from .coordinator import LektoConfigEntry, LektoCoordinator
 
-CONF_CONFIG_ENTRY_ID = "config_entry_id"
 CONF_FILE = "file"
 CONF_SPACE = "space"
 CONF_MAILBOX = "mailbox"
@@ -70,14 +69,14 @@ FILE_REFUSED = frozenset(
 
 UPLOAD_SCHEMA = probatio.Schema(
     {
-        probatio.Required(CONF_CONFIG_ENTRY_ID): str,
+        probatio.Required(ATTR_CONFIG_ENTRY_ID): str,
         probatio.Required(CONF_FILE): MediaSelector({"accept": ACCEPT}),
         probatio.Optional(CONF_NAME): str,
         probatio.Optional(CONF_SPACE): str,
     }
 )
 FILTERS = {
-    probatio.Required(CONF_CONFIG_ENTRY_ID): str,
+    probatio.Required(ATTR_CONFIG_ENTRY_ID): str,
     probatio.Optional(CONF_INBOX): cv.boolean,
     probatio.Optional(CONF_LANE): probatio.All(cv.ensure_list, [probatio.In(LANE_FILTERS)]),
     probatio.Optional(CONF_CONTACT): probatio.All(cv.ensure_list, [cv.string]),
@@ -99,7 +98,7 @@ LIST_SCHEMA = probatio.Schema(
 )
 FETCH_MAIL_SCHEMA = probatio.Schema(
     {
-        probatio.Required(CONF_CONFIG_ENTRY_ID): str,
+        probatio.Required(ATTR_CONFIG_ENTRY_ID): str,
         probatio.Optional(CONF_MAILBOX): str,
     }
 )
@@ -133,7 +132,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
 def _coordinator(call: ServiceCall, capability: Capability | None) -> LektoCoordinator:
     """Every action runs on one entry, and only if its token has the rights."""
     entry: LektoConfigEntry = service.async_get_config_entry(
-        call.hass, DOMAIN, call.data[CONF_CONFIG_ENTRY_ID]
+        call.hass, DOMAIN, call.data[ATTR_CONFIG_ENTRY_ID]
     )
     coordinator = entry.runtime_data
     if capability is not None and capability not in coordinator.capabilities:

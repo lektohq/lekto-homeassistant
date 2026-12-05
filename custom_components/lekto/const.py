@@ -2,6 +2,7 @@
 
 from typing import Final
 
+from homeassistant.config_entries import SETUP_RETRY_AFTER_MAX_WAIT
 from pylekto import APIS
 
 DOMAIN: Final = "lekto"
@@ -23,4 +24,4 @@ EVENT_FIELDS: Final = ("title", "document_date", "contact", "document_type", "ta
 LANES: Final = ("green", "yellow", "red")
 
 # Lekto's Retry-After counts for a day at most, as Home Assistant bounds one at a setup.
-RETRY_AFTER_MAX: Final = 86400.0
+RETRY_AFTER_MAX: Final = float(SETUP_RETRY_AFTER_MAX_WAIT)
