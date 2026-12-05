@@ -14,11 +14,14 @@ from homeassistant.exceptions import (
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.httpx_client import get_async_client
 from pylekto import (
+    LektoApiError,
     LektoAuthenticationError,
     LektoClient,
     LektoError,
     LektoForbiddenError,
+    LektoRateLimitError,
     LektoResponseError,
+    LektoServerError,
     LektoVersionWarning,
 )
 
@@ -83,7 +86,11 @@ def connect_error(err: LektoError) -> str:
     # An upload token may not even ask who it is.
     if isinstance(err, LektoForbiddenError):
         return "missing_rights"
-    if isinstance(err, LektoResponseError):
+    # A server that is busy or failing may be Lekto, and a later try may reach it.
+    if isinstance(err, LektoRateLimitError | LektoServerError):
+        return "cannot_connect"
+    # Any other refusal, such as the 404 of another web server, says the address leads elsewhere.
+    if isinstance(err, LektoResponseError | LektoApiError):
         return "unsupported"
     return "cannot_connect"
 

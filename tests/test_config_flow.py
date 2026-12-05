@@ -3,6 +3,7 @@
 from typing import TYPE_CHECKING
 from unittest.mock import patch
 
+import httpx2
 import pytest
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.const import CONF_API_TOKEN, CONF_URL, CONF_VERIFY_SSL
@@ -11,7 +12,9 @@ from pylekto import (
     LektoAuthenticationError,
     LektoConnectionError,
     LektoForbiddenError,
+    LektoNotFoundError,
     LektoResponseError,
+    LektoServerError,
 )
 from pylekto.models import Problem
 
@@ -32,7 +35,9 @@ ERRORS = [
     (LektoAuthenticationError(Problem(title="Unauthorized", status=401)), "invalid_auth"),
     (LektoForbiddenError(Problem(title="Forbidden", status=403)), "missing_rights"),
     (LektoResponseError("no instance_id"), "unsupported"),
+    (LektoNotFoundError(Problem(title="Not Found", status=404)), "unsupported"),
     (LektoConnectionError("refused"), "cannot_connect"),
+    (LektoServerError(Problem(title="Bad Gateway", status=502)), "cannot_connect"),
     (RuntimeError("surprise"), "unknown"),
 ]
 
@@ -178,6 +183,24 @@ async def test_user_error(
     result = await hass.config_entries.flow.async_configure(result["flow_id"], ENTRY_DATA)
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+@pytest.mark.parametrize(("status", "base"), [(404, "unsupported"), (502, "cannot_connect")])
+async def test_user_another_server(hass: HomeAssistant, status: int, base: str) -> None:
+    """The 404 page of another web server leads elsewhere; a failing server may be Lekto."""
+
+    def answer(_request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
+            status, content=b"<html>Muster Webserver</html>", headers={"Content-Type": "text/html"}
+        )
+
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(answer)) as http:
+        with patch("custom_components.lekto.get_async_client", return_value=http):
+            result = await hass.config_entries.flow.async_configure(result["flow_id"], ENTRY_DATA)
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": base}
 
 
 @pytest.mark.parametrize(

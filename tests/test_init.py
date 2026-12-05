@@ -9,15 +9,25 @@ from homeassistant.const import CONF_API_TOKEN, CONF_URL, CONF_VERIFY_SSL
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError
 from homeassistant.loader import async_get_integration
 from pylekto import (
+    LektoApiError,
     LektoAuthenticationError,
+    LektoConflictError,
     LektoConnectionError,
+    LektoError,
     LektoForbiddenError,
+    LektoNotFoundError,
     LektoRateLimitError,
     LektoResponseError,
+    LektoServerError,
+    LektoTimeoutError,
+    LektoUnsupportedError,
+    LektoValidationError,
+    WebhookVerificationError,
 )
 from pylekto.models import Problem
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
+from custom_components.lekto import connect_error
 from custom_components.lekto.const import DOMAIN, MINIMUM_LEKTO
 
 from . import setup_integration
@@ -30,6 +40,30 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from pylekto.models import Me
 
+# Each of pylekto's errors with what connecting names it: another server's refusal leads
+# elsewhere, a busy or failing one may be Lekto.
+CONNECT_ERRORS: list[tuple[LektoError, str]] = [
+    (LektoError("surprise"), "cannot_connect"),
+    (LektoConnectionError("refused"), "cannot_connect"),
+    (LektoTimeoutError("timed out"), "cannot_connect"),
+    (LektoResponseError("no instance_id"), "unsupported"),
+    (LektoApiError(Problem(title="Method Not Allowed", status=405)), "unsupported"),
+    (LektoAuthenticationError(Problem(title="Unauthorized", status=401)), "invalid_auth"),
+    (LektoForbiddenError(Problem(title="Forbidden", status=403)), "missing_rights"),
+    (LektoNotFoundError(Problem(title="Not Found", status=404)), "unsupported"),
+    (LektoConflictError(Problem(title="Conflict", status=409)), "unsupported"),
+    (LektoValidationError(Problem(title="Unprocessable Content", status=422)), "unsupported"),
+    (LektoRateLimitError(Problem(title="Too Many Requests", status=429), None), "cannot_connect"),
+    (LektoServerError(Problem(title="Bad Gateway", status=502)), "cannot_connect"),
+    (LektoUnsupportedError("needs Lekto 0.20.0"), "cannot_connect"),
+    (WebhookVerificationError("unsigned"), "cannot_connect"),
+]
+
+
+def _subclasses(cls: type[LektoError]) -> set[type[LektoError]]:
+    """Return a class with every class below it."""
+    return {cls}.union(*(_subclasses(sub) for sub in cls.__subclasses__()))
+
 
 async def test_integration(hass: HomeAssistant) -> None:
     """The manifest names the integration as a custom one of this repository."""
@@ -38,6 +72,19 @@ async def test_integration(hass: HomeAssistant) -> None:
     assert integration.name == "Lekto"
     assert not integration.is_built_in
     assert integration.pkg_path == "custom_components.lekto"
+
+
+def test_connect_errors_cover_pylekto() -> None:
+    """Every error pylekto has is named below, so that a new one gets a key on purpose."""
+    named = {type(error) for error, _ in CONNECT_ERRORS}
+
+    assert named == _subclasses(LektoError)
+
+
+@pytest.mark.parametrize(("error", "key"), CONNECT_ERRORS)
+def test_connect_error(error: LektoError, key: str) -> None:
+    """Each error of connecting gets the key of its flows' error and setup message."""
+    assert connect_error(error) == key
 
 
 async def test_setup_and_unload(
@@ -71,6 +118,10 @@ async def test_setup_and_unload(
         ),
         (
             LektoResponseError("no instance_id"),
+            (ConfigEntryState.SETUP_ERROR, "unsupported", {"minimum": MINIMUM_LEKTO}),
+        ),
+        (
+            LektoNotFoundError(Problem(title="Not Found", status=404)),
             (ConfigEntryState.SETUP_ERROR, "unsupported", {"minimum": MINIMUM_LEKTO}),
         ),
         (
