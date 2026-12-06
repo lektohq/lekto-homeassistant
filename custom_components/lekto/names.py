@@ -1,6 +1,6 @@
-"""The names of Lekto's contacts, document types, tags and spaces, kept to filter by them.
+"""The names of Lekto's contacts, document types, tags and spaces, fetched and kept.
 
-Lekto filters by ids, which nobody in Home Assistant knows; the names are fetched once and kept.
+Why it is built so: .knowledge/architecture/homeassistant-reasons-actions.md.
 """
 
 import asyncio
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 MAX_AGE: Final = 3600.0
-# An unknown name fetches again at once, but not more often, so a typo cannot flood Lekto.
+# An unknown name fetches the names again, at most once in this many seconds.
 MIN_AGE: Final = 60.0
 
 
@@ -52,7 +52,7 @@ NEEDS: Final = {
 
 
 class _Named(Protocol):
-    """pylekto's list models share no base class; this is what the names need of them."""
+    """What the names read of a model of pylekto's lists."""
 
     @property
     def id(self) -> UUID: ...
@@ -62,7 +62,7 @@ class _Named(Protocol):
 
 
 class _Document(Protocol):
-    """pylekto's models of a document share no base class either; these are the ids they name."""
+    """The ids a model of a document names."""
 
     @property
     def contact_id(self) -> UUID | None: ...
@@ -87,7 +87,7 @@ class LektoNames:
         self._names: dict[Kind, dict[UUID, str]] = {}
         self._fetched: dict[Kind, float] = {}
         self._failed: dict[Kind, tuple[float, LektoError]] = {}
-        # Callers at the same time, such as the load at setup and a first event, fetch once.
+        # Callers at the same time fetch once.
         self._locks = {kind: asyncio.Lock() for kind in Kind}
 
     def may(self, kind: Kind) -> bool:
@@ -98,7 +98,7 @@ class LektoNames:
         """Return the ids of everything of ``kind`` called ``name``, whatever its case.
 
         A name not found fetches the names again, unless they were fetched a minute ago. Where
-        Lekto could not be asked, its error is raised: the name may be one made since.
+        Lekto could not be asked, its error is raised.
         """
         found = self._ids(await self._get(kind, MAX_AGE), name)
         if not found:
@@ -115,11 +115,11 @@ class LektoNames:
         return names.get(item_id)
 
     async def load(self) -> None:
-        """Fetch every kind the token may list, so the first call need not wait."""
+        """Fetch every kind the token may list."""
         for kind in Kind:
             if not self.may(kind):
                 continue
-            # Unreachable now, the names are fetched when first needed.
+            # A kind that cannot be fetched now is fetched when first needed.
             try:
                 await self._get(kind, MAX_AGE)
             except LektoError as err:
@@ -140,7 +140,7 @@ class LektoNames:
                 try:
                     items: Sequence[_Named] = await self._lists()[kind]()
                 except LektoError as err:
-                    # The names known from before stay better than none.
+                    # The names known from before stay.
                     self._failed[kind] = (monotonic(), err)
                     _LOGGER.debug("Could not fetch the names of kind %s again: %s", kind, err)
                 else:
@@ -149,7 +149,7 @@ class LektoNames:
                     self._failed.pop(kind, None)
                     _LOGGER.debug("Fetched %d names of kind %s", len(items), kind)
             if kind not in self._names:
-                # Its refusal stays the answer for now: no names would call every name unknown.
+                # Without names from before, the error of the last fetch is raised.
                 raise self._failed[kind][1].with_traceback(None)
             return self._names[kind]
 
@@ -158,7 +158,7 @@ class LektoNames:
         return {
             Kind.CONTACT: client.contacts.list,
             Kind.DOCUMENT_TYPE: client.document_types.list,
-            # Groups and topics are tags too; a name stands for a tag of documents only.
+            # Only the tags of documents, no groups or topics.
             Kind.TAG: lambda: client.tags.list(scope="document"),
             # Every space of the household, not only the token's user's.
             Kind.SPACE: lambda: client.spaces.list(all_users=True),
@@ -166,7 +166,7 @@ class LektoNames:
 
 
 def _label(item: _Named) -> str:
-    """Lekto gives every personal space one name and shows it by its user's, as here."""
+    """Return an item's name; a personal space goes by its user's."""
     if isinstance(item, SpaceOut) and item.personal_of is not None:
         for member in item.members:
             if member.user_id == item.personal_of:

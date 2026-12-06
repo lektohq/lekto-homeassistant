@@ -1,7 +1,6 @@
 """What the token lets the integration do, read from the rights Lekto names in GET /auth/me.
 
-Lekto names the rights in effect: ``documents:read`` brings ``documents:count``, and an admin
-right counts only while the token's user is an active admin.
+Why it is built so: .knowledge/architecture/homeassistant-reasons-setup.md.
 """
 
 from enum import StrEnum
@@ -32,12 +31,12 @@ RIGHTS: Final[dict[Capability, frozenset[str]]] = {
     Capability.SPACES: frozenset({"spaces:read", "admin:documents_all"}),
     Capability.UPLOAD: frozenset({"documents:upload"}),
     Capability.MAIL: frozenset({"system:read", "system:write", "admin:mailboxes"}),
-    # The rights of the events, yet a capability of its own: it brings no entity to repair.
+    # The rights of the events, as a capability of its own.
     Capability.DOCUMENTS: frozenset({"documents:read", "admin:documents_all"}),
 }
 
-# The repair removes these from the entity registry; a test keeps them in step with the sensors.
-# A capability without entities raises no repair: its action names the right it lacks.
+# The entities each capability brings; the repair removes them from the entity registry.
+# A capability without entities raises no repair.
 ENTITY_KEYS: Final[dict[Capability, frozenset[str]]] = {
     Capability.DIAGNOSTICS: frozenset(
         {
@@ -54,7 +53,7 @@ ENTITY_KEYS: Final[dict[Capability, frozenset[str]]] = {
 
 
 def rights_text(rights: Iterable[str]) -> str:
-    """Write ``rights`` as a message names them: sorted, so the same rights always read alike."""
+    """Write ``rights`` as a message names them, sorted."""
     return ", ".join(sorted(rights))
 
 

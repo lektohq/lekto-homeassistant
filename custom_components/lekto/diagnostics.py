@@ -1,4 +1,7 @@
-"""Diagnostics of the Lekto integration: what helps with a problem, without anything personal."""
+"""Diagnostics of the Lekto integration: what helps with a problem, without anything personal.
+
+Why it is built so: .knowledge/architecture/homeassistant-reasons-setup.md.
+"""
 
 from typing import TYPE_CHECKING, Any
 
@@ -12,7 +15,7 @@ if TYPE_CHECKING:
 
     from .coordinator import LektoConfigEntry
 
-# The unique ID is the instance's id; the title names its host, or what the user called it.
+# What the diagnostics leave out: the token, the address, the instance's id and the title.
 TO_REDACT = {CONF_API_TOKEN, CONF_URL, "unique_id", "title"}
 
 
@@ -21,7 +24,7 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     """Return the entry without token and address, Lekto's versions, the rights and the data."""
     redacted = async_redact_data(entry.as_dict(), TO_REDACT)
-    # An entry that failed to set up has no coordinator.
+    # An entry that is not loaded gives itself alone.
     if entry.state is not ConfigEntryState.LOADED:
         return {"entry": redacted}
     coordinator = entry.runtime_data

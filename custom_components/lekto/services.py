@@ -1,4 +1,7 @@
-"""The actions of the Lekto integration: upload, fetch the mailboxes, count and list documents."""
+"""The actions of the Lekto integration: upload, fetch the mailboxes, count and list documents.
+
+Why it is built so: .knowledge/architecture/homeassistant-reasons-actions.md.
+"""
 
 from http import HTTPStatus
 from pathlib import Path
@@ -49,16 +52,16 @@ CONF_DATE_TO = "date_to"
 CONF_LIMIT = "limit"
 CONF_FIELDS = "fields"
 
-# A document Lekto still processes is in no lane yet; the filter takes it as one.
+# What the lane filter takes: the lanes, and documents Lekto still processes.
 LANE_FILTERS = [*LANES, "processing"]
 LIST_FIELDS = ["lane", "contact", "document_type", "tags", "space"]
 
 DEFAULT_LIMIT = 10
 MAX_LIMIT = 50
 
-# Only what Lekto processes is offered, so the picker shows no file Lekto would refuse.
+# The types of files the picker offers.
 ACCEPT = ["application/pdf", "image/jpeg", "image/png", "image/tiff", "message/rfc822"]
-# A file Lekto refuses for its content, type or size is the caller's to change, not a failure.
+# The answers that refuse a file for its content, type or size.
 FILE_REFUSED = frozenset(
     {
         HTTPStatus.UNPROCESSABLE_CONTENT,
@@ -106,7 +109,7 @@ FETCH_MAIL_SCHEMA = probatio.Schema(
 
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
-    """Register the actions once for the integration; each call names its entry."""
+    """Register the actions of the integration."""
     hass.services.async_register(
         DOMAIN, "upload", _upload, UPLOAD_SCHEMA, supports_response=SupportsResponse.OPTIONAL
     )
@@ -130,7 +133,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
 
 
 def _coordinator(call: ServiceCall, capability: Capability | None) -> LektoCoordinator:
-    """Every action runs on one entry, and only if its token has the rights."""
+    """Return the coordinator of the entry a call names; raise if its token lacks the rights."""
     entry: LektoConfigEntry = service.async_get_config_entry(
         call.hass, DOMAIN, call.data[ATTR_CONFIG_ENTRY_ID]
     )
@@ -145,7 +148,7 @@ def _coordinator(call: ServiceCall, capability: Capability | None) -> LektoCoord
 
 
 def _failed(err: LektoError) -> HomeAssistantError:
-    """Lekto refused or was not reachable: nothing the caller of the action did wrong."""
+    """Return the error of an action that Lekto refused or that did not reach Lekto."""
     return HomeAssistantError(
         translation_domain=DOMAIN,
         translation_key=too_old_or(err, "action_failed"),
@@ -154,7 +157,7 @@ def _failed(err: LektoError) -> HomeAssistantError:
 
 
 async def _upload(call: ServiceCall) -> ServiceResponse:
-    """Lekto takes bytes; the user picks a file among Home Assistant's media."""
+    """Upload a file of Home Assistant's media to Lekto."""
     coordinator = _coordinator(call, Capability.UPLOAD)
     try:
         media = await async_resolve_media(call.hass, call.data[CONF_FILE]["media_content_id"], None)
@@ -180,7 +183,7 @@ async def _upload(call: ServiceCall) -> ServiceResponse:
     except OSError as err:
         raise os_read_error(err, str(path)) from err
     filename = call.data.get(CONF_NAME) or path.name
-    # Lekto tells a mail by its extension, so a given name keeps the file's.
+    # A given name without an extension gets the file's.
     if not Path(filename).suffix:
         filename += path.suffix
     try:
@@ -206,7 +209,7 @@ async def _upload(call: ServiceCall) -> ServiceResponse:
 
 
 async def _space(coordinator: LektoCoordinator, name: str) -> str:
-    """Lekto takes a space's id; the user names it, and it must name one."""
+    """Return the id of the one space called ``name``; raise if several are called so."""
     ids = await _ids(coordinator, Kind.SPACE, name)
     if len(ids) > 1:
         raise ServiceValidationError(
@@ -218,7 +221,7 @@ async def _space(coordinator: LektoCoordinator, name: str) -> str:
 
 
 async def _ids(coordinator: LektoCoordinator, kind: Kind, name: str) -> list[UUID]:
-    """Lekto filters by ids, which nobody in Home Assistant knows; the user names them."""
+    """Return the ids of everything of ``kind`` called ``name``; raise if nothing is."""
     names = coordinator.names
     if not names.may(kind):
         raise ServiceValidationError(
@@ -240,7 +243,7 @@ async def _ids(coordinator: LektoCoordinator, kind: Kind, name: str) -> list[UUI
 
 
 async def _filters(coordinator: LektoCoordinator, data: Mapping[str, Any]) -> ListedFilter:
-    """Lekto filters by ids within the caller's reach; the household needs `all_users`."""
+    """Return Lekto's filters for the fields of a call, over every user's documents."""
     filters: ListedFilter = {"all_users": True}
     if (inbox := data.get(CONF_INBOX)) is not None:
         filters["in_inbox"] = inbox
@@ -262,12 +265,12 @@ async def _filters(coordinator: LektoCoordinator, data: Mapping[str, Any]) -> Li
 
 
 async def _all_ids(coordinator: LektoCoordinator, kind: Kind, names: list[str]) -> list[UUID]:
-    """Lekto takes any of several ids of one kind, but only a document with all of several tags."""
+    """Return the ids of everything of ``kind`` called by one of ``names``."""
     return [item_id for name in names for item_id in await _ids(coordinator, kind, name)]
 
 
 async def _count(call: ServiceCall) -> ServiceResponse:
-    """Count with the same filters as the list, so a script can check before it lists."""
+    """Count the household's documents that pass the filters."""
     coordinator = _coordinator(call, None)
     filters = await _filters(coordinator, call.data)
     try:
@@ -278,7 +281,7 @@ async def _count(call: ServiceCall) -> ServiceResponse:
 
 
 async def _list_documents(call: ServiceCall) -> ServiceResponse:
-    """List a few of the household's documents, newest first, for a card, a message or a voice."""
+    """List the household's documents that pass the filters, newest first."""
     coordinator = _coordinator(call, Capability.DOCUMENTS)
     filters = await _filters(coordinator, call.data)
     wanted = set(call.data.get(CONF_FIELDS, []))
@@ -297,7 +300,7 @@ async def _list_documents(call: ServiceCall) -> ServiceResponse:
 async def _listed(
     coordinator: LektoCoordinator, document: ListedDocument, wanted: set[str]
 ) -> dict[str, JsonValueType]:
-    """Give what identifies the document always, the rest when asked: names cost requests."""
+    """Return a document's id, title, date and link, and the ``wanted`` fields."""
     listed: dict[str, JsonValueType] = {
         "id": str(document.id),
         "title": document.title,
@@ -308,14 +311,14 @@ async def _listed(
         listed["lane"] = document.lane
     single, tags = await document_names(coordinator.names, document, wanted)
     listed |= single
-    # Asked for, the tags are there even when the token may not name them: none.
+    # Asked for, the tags are a list, empty where the token may not name them.
     if "tags" in wanted:
         listed["tags"] = list(tags or [])
     return listed
 
 
 async def _fetch_mail(call: ServiceCall) -> ServiceResponse:
-    """Lekto fetches by mailbox id; the user names one, or means every active one."""
+    """Fetch the mail of the mailbox a call names, or of every active one."""
     coordinator = _coordinator(call, Capability.MAIL)
     wanted = call.data.get(CONF_MAILBOX)
     try:
@@ -346,5 +349,5 @@ async def _fetch_mail(call: ServiceCall) -> ServiceResponse:
 
 
 def _link(coordinator: LektoCoordinator, document_id: str) -> str:
-    """Give an automation a link that opens the document for the user."""
+    """Return the address of a document in Lekto's web interface."""
     return f"{coordinator.config_entry.data[CONF_URL]}/ui/documents/{document_id}"

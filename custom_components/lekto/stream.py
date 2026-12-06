@@ -1,4 +1,7 @@
-"""The event stream of the Lekto integration: what happens to documents, as it happens."""
+"""The event stream of the Lekto integration: what happens to documents, as it happens.
+
+Why it is built so: .knowledge/architecture/homeassistant-reasons-stream.md.
+"""
 
 import logging
 from asyncio import Timeout, sleep, timeout
@@ -27,7 +30,7 @@ _LOGGER = logging.getLogger(__name__)
 RETRY_FIRST: Final = 5.0
 RETRY_LAST: Final = 300.0
 
-# Moves count too: a document may be new to the editors of the space it moved to.
+# The events after which the numbers are fetched again.
 COUNTED: Final = frozenset(
     {
         "document.received",
@@ -66,13 +69,12 @@ class LektoStream:
     async def listen(self) -> None:
         """Listen to Lekto's events until the entry unloads, connecting again when the stream ends.
 
-        Lekto sends no events missed while the stream was down, so the numbers are fetched again
-        before each new connection.
+        The numbers are fetched again before each new connection.
         """
         try:
             await self._listen()
         except Exception:
-            # A bug ends the listening for good; the entity must not go on promising events.
+            # An unexpected error ends the listening; the stream counts as lost.
             self._lose("an unexpected error")
             raise
 
@@ -100,7 +102,7 @@ class LektoStream:
                 self._lose("Lekto ended it")
             woken = await self._pause(asked=asked)
             self._retry = min(self._retry * 2, RETRY_LAST)
-            # The numbers that woke it came a moment ago.
+            # No fetch after a wait the numbers ended.
             if not woken:
                 await coordinator.async_request_refresh()
 
@@ -124,13 +126,13 @@ class LektoStream:
 
     @callback
     def wake(self) -> None:
-        """End the wait before the next try: the numbers came back, so Lekto answers again."""
+        """End the wait before the next try."""
         if self._waiting is not None and not self._waiting.expired():
             self._waiting.reschedule(0)
 
     @callback
     def _flows(self) -> None:
-        """Take pylekto's sign that the stream flows: an answer alone would not show it."""
+        """Take pylekto's sign that the stream flows."""
         self._since = monotonic()
         if self._lost:
             _LOGGER.info("The event stream is back")
@@ -139,7 +141,7 @@ class LektoStream:
 
     def _lose(self, reason: object) -> None:
         """One line in the log for each loss, however many tries it takes to come back."""
-        # Only a stream that flowed a while worked; one that breaks off at once waits longer.
+        # The wait starts short again after a stream that flowed for a while.
         if self.connected and monotonic() - self._since > RETRY_FIRST:
             self._retry = RETRY_FIRST
         if not self._lost:
@@ -148,7 +150,7 @@ class LektoStream:
         self._set_connected(connected=False)
 
     def _set_connected(self, *, connected: bool) -> None:
-        """Only a change goes out: a stream that is lost stays lost through every failed try."""
+        """Send the signal of the connection only when it changes."""
         if connected == self.connected:
             return
         self.connected = connected
@@ -156,7 +158,7 @@ class LektoStream:
         async_dispatcher_send(coordinator.hass, connection_signal(coordinator.config_entry))
 
     def _handle(self, event: EventMessage) -> None:
-        """Every event goes out, so that entities need no stream of their own."""
+        """Send every event out, and fetch the numbers again for one that changes them."""
         coordinator = self._coordinator
         entry = coordinator.config_entry
         async_dispatcher_send(coordinator.hass, signal(entry), event)

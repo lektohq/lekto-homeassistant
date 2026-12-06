@@ -1,4 +1,7 @@
-"""The event entity of the Lekto integration: a document came in, was filed, needs a look."""
+"""The event entity of the Lekto integration: a document came in, was filed, needs a look.
+
+Why it is built so: .knowledge/architecture/homeassistant-reasons-stream.md.
+"""
 
 import asyncio
 import logging
@@ -27,7 +30,7 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-# Lekto's stream pushes the events; the entity never polls.
+# The entity never polls.
 PARALLEL_UPDATES = 0
 
 EVENT_TYPES: Final = {
@@ -35,7 +38,7 @@ EVENT_TYPES: Final = {
     "document.filed": "filed",
     "document.review_required": "review_required",
 }
-# Lekto asks for a review only of uncertain (yellow) or failed (red) documents.
+# The lanes a review can name: every lane but green.
 REVIEW_LANES: Final = frozenset(LANES) - {"green"}
 
 
@@ -54,14 +57,14 @@ class LektoDocumentEvent(LektoEntity, EventEntity):
 
     _attr_translation_key = "document"
     _attr_event_types = list(EVENT_TYPES.values())
-    # Titles and names stay out of the recorder's history: privacy first.
+    # Titles and names stay out of the recorder's history.
     _unrecorded_attributes = frozenset(EVENT_FIELDS)
 
     def __init__(self, entry: LektoConfigEntry) -> None:
         """Make the document event of the entry's instance."""
         super().__init__(entry.runtime_data, "document")
         self._entry = entry
-        # Events wait for their document's fields one after the other, so they stay in order.
+        # Events wait for their document's fields one after the other.
         self._order = asyncio.Lock()
         self._taken = 0
 
@@ -86,12 +89,12 @@ class LektoDocumentEvent(LektoEntity, EventEntity):
 
     @callback
     def _handle_event(self, event: EventMessage) -> None:
-        """Lekto sends every event on one stream; only three are worth an automation."""
+        """Take an event of the three kinds the entity shows; any other passes."""
         event_type = EVENT_TYPES.get(event.type)
         if event_type is None:
             return
         self._taken += 1
-        # A background task, so that unloading cancels events still waiting for their fields.
+        # A background task of the entry: unloading cancels it.
         self._entry.async_create_background_task(
             self.hass, self._trigger(event, event_type), f"{DOMAIN} document event"
         )
@@ -107,7 +110,7 @@ class LektoDocumentEvent(LektoEntity, EventEntity):
                         attributes |= await document_fields(
                             self._entry.runtime_data, event.document_id, wanted
                         )
-                # Read as an attribute: it is one whether pylekto's model names the lane or not.
+                # The lane, where the event's model has one.
                 lane = getattr(event, "lane", None)
                 if lane in REVIEW_LANES:
                     attributes["lane"] = lane
@@ -115,7 +118,7 @@ class LektoDocumentEvent(LektoEntity, EventEntity):
                 self.async_write_ha_state()
         finally:
             self._taken -= 1
-            # The stream was lost while the event waited: it showed first, now the loss does.
+            # With the stream lost meanwhile, the entity now shows the loss.
             if not self.available:
                 self.async_write_ha_state()
 

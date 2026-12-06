@@ -1,4 +1,7 @@
-"""The config flow of the Lekto integration."""
+"""The config flow of the Lekto integration.
+
+Why it is built so: .knowledge/architecture/homeassistant-reasons-setup.md.
+"""
 
 import logging
 from typing import TYPE_CHECKING, Any, override
@@ -136,12 +139,12 @@ class LektoConfigFlow(ConfigFlow, domain=DOMAIN):
     async def _check(self, data: Mapping[str, Any]) -> dict[str, str]:
         """Connect with ``data`` and return the error to show, if any.
 
-        The instance comes before the rights: a wrong one ends the flow whatever its token may do.
+        The instance is checked before the rights.
         """
         try:
             client = create_client(self.hass, data)
         except ValueError:
-            # The address is checked before; what pylekto refuses then is a token no header carries.
+            # pylekto raises for a token no header carries.
             return {CONF_API_TOKEN: "invalid_auth"}
         try:
             me = await client.connect()
@@ -164,7 +167,7 @@ def _address_errors(data: Mapping[str, Any]) -> dict[str, str]:
 
 
 def _host(url: str) -> str:
-    """Name an entry by where its instance lives, so that two instances can be told apart."""
+    """Name an entry by the host of its address."""
     return urlsplit(url).netloc
 
 
@@ -174,10 +177,10 @@ def _trimmed(url: str) -> str:
     try:
         parts = urlsplit(url)
     except ValueError:
-        # An address that cannot be read fails when connecting, with its own error.
+        # An address that cannot be read stays as it is.
         return url.rstrip("/")
     segments = parts.path.split("/")
-    # A copy from the address bar leads into the web interface, which answers any path below it.
+    # The address ends before the last segment `ui`, the web interface.
     if "ui" in segments:
         path = "/".join(segments[: len(segments) - 1 - segments[::-1].index("ui")])
         url = urlunsplit(parts._replace(path=path, query="", fragment=""))
@@ -218,7 +221,7 @@ class LektoOptionsFlow(OptionsFlow):
                 )
             }
         )
-        # A field picked under a token with more rights would be refused by the selector.
+        # Only fields still on offer come picked.
         picked = [f for f in entry.options.get(CONF_EVENT_FIELDS, []) if f in offered]
         return self.async_show_form(
             step_id="init",
