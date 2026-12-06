@@ -1,11 +1,12 @@
-"""Every action the workflows use is pinned to a commit: `python3 -m unittest discover -s
-.github/scripts`.
+"""Every action the workflows use is pinned to a commit.
 
-A tag can be moved to other code after the fact, a commit cannot; `release.yml` attaches the
-archive to the release with `contents: write`. The version stands in a comment beside the commit
-(`@<sha> # v6.1.0`): Renovate reads it to update both, and leaves a commit without one alone.
-The image of hassfest stands with its tag and digest for the same reason, and no checkout leaves
-the token in the working tree."""
+Run with `python3 -m unittest discover -s .github/scripts`. A tag can be moved to other code
+after the fact, a commit cannot; `release.yml` attaches the archive to the release with
+`contents: write`. The version stands in a comment beside the commit (`@<sha> # v6.1.0`):
+Renovate reads it to update both, and leaves a commit without one alone. The image of hassfest
+stands with its tag and digest for the same reason, and no checkout leaves the token in the
+working tree.
+"""
 
 import re
 import unittest
@@ -44,7 +45,7 @@ def _names_pinned_image(command: str) -> bool:
 
 
 def unpinned_images(lines: list[str]) -> list[int]:
-    """The numbers of the lines that name an image in a command without tag and digest."""
+    """Return the numbers of the lines that name an image in a command without tag and digest."""
     found = []
     for number, line in enumerate(lines, 1):
         if line.lstrip().startswith("#") or IMAGE.match(line):
@@ -73,7 +74,7 @@ def _indent(line: str) -> int:
 
 
 def checkouts_keeping_the_token_in(lines: list[str]) -> list[int]:
-    """The numbers of the checkouts among `lines` without `persist-credentials: false`."""
+    """Return the numbers of the checkouts among `lines` without `persist-credentials: false`."""
     found = []
     for number, line in enumerate(lines):
         match = CHECKOUT.match(line)
@@ -108,10 +109,14 @@ def checkouts_keeping_the_token() -> list[str]:
 
 
 class PinnedActionsTest(unittest.TestCase):
+    """The pins of the actions, the images and the checkouts of the workflows."""
+
     def test_finds_the_actions(self) -> None:
+        """The workflows are found: they use more than ten actions."""
         self.assertGreater(len(uses()), 10)
 
     def test_every_action_is_pinned_to_a_commit_with_its_version(self) -> None:
+        """Every action stands with its commit and its version in a comment."""
         unpinned = [
             f"{where}: {target}{rest}"
             for where, target, rest in uses()
@@ -121,6 +126,7 @@ class PinnedActionsTest(unittest.TestCase):
         self.assertEqual(unpinned, [])
 
     def test_a_tag_or_a_commit_without_its_version_is_unpinned(self) -> None:
+        """A tag, a short commit and a commit without its version count as unpinned."""
         sha = "d23441a48e516b6c34aea4fa41551a30e30af803"
         for line, pinned in [
             (f"      - uses: actions/checkout@{sha} # v6.1.0", True),
@@ -137,15 +143,18 @@ class PinnedActionsTest(unittest.TestCase):
             self.assertEqual(ok, pinned, line)
 
     def test_finds_the_images(self) -> None:
+        """The workflows name at least one image."""
         self.assertGreaterEqual(len(images()), 1)
 
     def test_every_image_has_its_tag_and_digest(self) -> None:
+        """Every image stands with its tag and its digest."""
         unpinned = [
             f"{where}: {image}" for where, image in images() if not PINNED_IMAGE.fullmatch(image)
         ]
         self.assertEqual(unpinned, [])
 
     def test_a_tag_alone_or_a_digest_alone_is_unpinned(self) -> None:
+        """A tag alone, a digest alone and a short digest count as unpinned."""
         digest = "sha256:" + "0123456789abcdef" * 4
         for image, pinned in [
             (f"ghcr.io/home-assistant/hassfest:2026.11.0@{digest}", True),
@@ -156,9 +165,11 @@ class PinnedActionsTest(unittest.TestCase):
             self.assertEqual(bool(PINNED_IMAGE.fullmatch(image)), pinned, image)
 
     def test_no_checkout_keeps_the_token(self) -> None:
+        """No checkout of the workflows leaves the token in the working tree."""
         self.assertEqual(checkouts_keeping_the_token(), [])
 
     def test_a_checkout_keeps_the_token_in_each_form_of_its_step(self) -> None:
+        """A checkout that keeps the token is found, with or without a name before it."""
         use = "actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0"
         safe = "        with:\n          persist-credentials: false"
         named = f"      - name: Check out\n        uses: {use}"
@@ -174,6 +185,7 @@ class PinnedActionsTest(unittest.TestCase):
             self.assertEqual(bool(checkouts_keeping_the_token_in(lines)), keeps, step)
 
     def test_an_image_in_a_command_has_its_tag_and_digest(self) -> None:
+        """A docker command names its image as a variable or with its tag and digest."""
         digest = "sha256:" + "0123456789abcdef" * 4
         pinned = f"ghcr.io/home-assistant/hassfest:2026.11.0@{digest}"
         for line, unpinned in [
@@ -202,6 +214,7 @@ class PinnedActionsTest(unittest.TestCase):
             self.assertEqual(bool(unpinned_images([line])), unpinned, line)
 
     def test_a_container_is_read_like_an_image(self) -> None:
+        """A job's `container:` is read like an `image:`, also with a comment after it."""
         digest = "sha256:" + "0123456789abcdef" * 4
         for line, pinned in [
             (f"    container: python:3.14-slim@{digest}", True),
@@ -215,6 +228,7 @@ class PinnedActionsTest(unittest.TestCase):
             self.assertEqual(bool(PINNED_IMAGE.fullmatch(match[1])), pinned, line)
 
     def test_no_command_names_an_unpinned_image(self) -> None:
+        """No command of the workflows names an image without its tag and digest."""
         self.assertEqual(
             [
                 f"{workflow.name}:{number}"
