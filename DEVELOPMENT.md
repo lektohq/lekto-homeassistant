@@ -81,7 +81,9 @@ CI also runs hassfest, Home Assistant's own check of the integration, from its i
   `LektoCoordinatorEntity`; what `system:read` opens is read through `LektoData.system`.
 - What stands in two places is held equal by a test: `services.yaml` and the selectors' texts
   with the schemas and constants of `services.py`, `ENTITY_KEYS` with the sensors.
-- Ruff (`select = ["ALL"]`) and mypy (`strict`) report nothing on new or changed code.
+- Ruff (`select = ["ALL"]`) and mypy (`strict`) report nothing on new or changed code. The scripts
+  of the workflows follow Ruff's rules too, for the Python 3.12 of the runners
+  (`.github/scripts/ruff.toml`).
 - No suppressions (`# noqa`, `# type: ignore` and the like): fix the cause. Only `# noqa: F401` on
   a re-export in an `__init__.py` is allowed without asking.
 - Dependencies in `pyproject.toml` state lower bounds only, except pylekto (pinned as in
