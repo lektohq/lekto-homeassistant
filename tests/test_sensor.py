@@ -24,7 +24,14 @@ from custom_components.lekto.const import DOMAIN
 from custom_components.lekto.coordinator import LektoData
 
 from . import next_update, setup_integration
-from .const import INSTANCE_ID, URL, health, inbox_summary, jobs_summary
+from .const import (
+    INSTANCE_ID,
+    URL,
+    health,
+    inbox_summary,
+    jobs_summary,
+    older_classifier_status,
+)
 
 if TYPE_CHECKING:
     from unittest.mock import MagicMock
@@ -277,6 +284,20 @@ async def test_disabled_sensors(hass: HomeAssistant, config_entry: MockConfigEnt
         state = hass.states.get(entity_id)
         assert state is not None, entity_id
         assert state.state == value
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_classifier_of_an_older_lekto(
+    hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry
+) -> None:
+    """A Lekto before 0.20.1 answers the classifier in its older shape; the sensor reads it."""
+    lekto.classifier.status.return_value = older_classifier_status()
+
+    await setup_integration(hass, config_entry)
+
+    state = hass.states.get("sensor.lekto_confirmations_since_training")
+    assert state is not None
+    assert state.state == DISABLED["sensor.lekto_confirmations_since_training"]
 
 
 @pytest.mark.usefixtures("entity_registry_enabled_by_default")

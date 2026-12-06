@@ -8,6 +8,7 @@ from uuid import UUID
 from homeassistant.const import CONF_API_TOKEN, CONF_URL, CONF_VERIFY_SSL
 from pylekto.models import (
     ClassifierStatusOut,
+    ClassifierStatusOutV0_17,
     ContactOut,
     DocumentAccepted,
     DocumentCountOut,
@@ -79,6 +80,13 @@ def version(**changes: object) -> VersionOut:
 def classifier_status() -> ClassifierStatusOut:
     """Return Lekto's answer to ``GET /classifier`` from the fixture."""
     return ClassifierStatusOut.model_validate(load_json_object_fixture("classifier_status.json"))
+
+
+def older_classifier_status() -> ClassifierStatusOutV0_17:
+    """Return the answer of a Lekto before 0.20.1 to ``GET /classifier``: one threshold."""
+    answer = load_json_object_fixture("classifier_status.json")
+    answer.pop("thresholds")
+    return ClassifierStatusOutV0_17.model_validate(answer | {"threshold": 0.8})
 
 
 def event(type_: str, **fields: object) -> EventMessage:
