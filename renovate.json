@@ -29,12 +29,13 @@
       ]
     },
     {
-      "description": "Home Assistant: the release the tests run against and the image of hassfest, together",
+      "description": "Home Assistant: the release the tests run against and the image of hassfest, together and without the wait of the other updates",
       "matchPackageNames": [
         "pytest-homeassistant",
         "ghcr.io/home-assistant/hassfest"
       ],
       "groupName": "Home Assistant",
+      "minimumReleaseAge": null,
       "labels": [
         "dev-deps"
       ]
