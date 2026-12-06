@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from pylekto import LektoClient
     from pylekto.models import (
-        ClassifierStatusOut,
+        ClassifierStatusOutAny,
         Health,
         InboxSummaryOut,
         JobsSummaryOut,
@@ -56,7 +56,7 @@ class LektoDiagnostics:
 
     jobs: JobsSummaryOut
     search: SearchStatusOut | None
-    classifier: ClassifierStatusOut | None
+    classifier: ClassifierStatusOutAny | None
     version: VersionOut
 
 
