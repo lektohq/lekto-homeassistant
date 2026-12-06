@@ -1,4 +1,7 @@
-"""The update entity of the Lekto integration: whether a newer Lekto is out."""
+"""The update entity of the Lekto integration: whether a newer Lekto is out.
+
+Why it is built so: .knowledge/architecture/homeassistant-reasons-stream.md.
+"""
 
 from typing import TYPE_CHECKING, override
 
@@ -15,7 +18,7 @@ if TYPE_CHECKING:
     from .coordinator import LektoConfigEntry, LektoCoordinator
 
 
-# The coordinator fetches the versions with the numbers.
+# The entity never fetches itself.
 PARALLEL_UPDATES = 0
 
 
@@ -31,9 +34,9 @@ async def async_setup_entry(
 
 
 class LektoUpdate(LektoCoordinatorEntity, UpdateEntity):
-    """Lekto's version and the newest release; Lekto is updated where it runs, not from here."""
+    """Lekto's version and the newest release; the entity installs nothing."""
 
-    # The device's main feature carries the device's name: update.lekto, not update.lekto_lekto.
+    # The entity carries the device's name: update.lekto.
     _attr_name = None
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 

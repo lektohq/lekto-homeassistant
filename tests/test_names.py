@@ -51,7 +51,7 @@ async def test_ids_any_case(lekto: MagicMock) -> None:
 
 
 async def test_personal_spaces_by_their_users(lekto: MagicMock) -> None:
-    """A personal space is called by its user, as Lekto shows it: display name, else username."""
+    """A personal space is called by its user: display name, else username."""
     names = LektoNames(lekto, ALL)
 
     assert [await names.name(Kind.SPACE, space.id) for space in SPACES] == [
@@ -64,7 +64,7 @@ async def test_personal_spaces_by_their_users(lekto: MagicMock) -> None:
 
 
 async def test_personal_space_without_its_user(lekto: MagicMock) -> None:
-    """A personal space whose user Lekto does not name keeps its own name, as Lekto shows it."""
+    """A personal space whose user Lekto does not name keeps its own name."""
     lekto.spaces.list.return_value = [SPACES[1].model_copy(update={"members": []})]
     names = LektoNames(lekto, ALL)
 

@@ -40,8 +40,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from pylekto.models import Me
 
-# Each of pylekto's errors with what connecting names it: another server's refusal leads
-# elsewhere, a busy or failing one may be Lekto.
+# Each of pylekto's errors with what connecting names it.
 CONNECT_ERRORS: list[tuple[LektoError, str]] = [
     (LektoError("surprise"), "cannot_connect"),
     (LektoConnectionError("refused"), "cannot_connect"),
@@ -94,7 +93,7 @@ async def test_integration(hass: HomeAssistant) -> None:
 
 
 def test_connect_errors_cover_pylekto() -> None:
-    """Every error pylekto has is named below, so that a new one gets a key on purpose."""
+    """Every error pylekto has is named below."""
     named = {type(error) for error, _ in CONNECT_ERRORS}
 
     assert named == _subclasses(LektoError)

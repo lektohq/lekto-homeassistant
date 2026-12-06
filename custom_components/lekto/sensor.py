@@ -1,4 +1,7 @@
-"""The sensors of the Lekto integration: the household's documents in numbers, and Lekto's state."""
+"""The sensors of the Lekto integration: the household's documents in numbers, and Lekto's state.
+
+Why it is built so: .knowledge/architecture/homeassistant-reasons-stream.md.
+"""
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, override
@@ -26,10 +29,10 @@ if TYPE_CHECKING:
 
     from .coordinator import LektoConfigEntry, LektoCoordinator, LektoData
 
-# The coordinator fetches for every entity at once.
+# The entities never fetch themselves.
 PARALLEL_UPDATES = 0
 
-# Lekto's "unavailable" is Home Assistant's name for an entity without a state.
+# Lekto's states as the sensor names them.
 HEALTH = {"ok": "ok", "degraded": "degraded", "unavailable": "down"}
 
 

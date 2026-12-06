@@ -41,7 +41,7 @@ async def test_repair(
     assert not issue.is_fixable
     assert issue.severity is ir.IssueSeverity.WARNING
     assert issue.config_entry_id == config_entry.entry_id
-    # Lekto versions only: the version of the API stays among machines.
+    # The text names versions of Lekto, none of the API.
     assert issue.translation_placeholders == {
         "name": "Lekto",
         "lekto_version": "0.19.1",

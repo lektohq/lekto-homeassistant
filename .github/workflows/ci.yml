@@ -14,8 +14,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Every job runs on every change: the whole run takes a minute or two. uv takes Python from
-# .python-version.
+# Every job runs on every change. uv takes Python from .python-version.
 jobs:
   # Ruff with annotations in the pull request, then prek's other hooks (yamllint, typos, the
   # built-in checks, Renovate's configuration) and the tests of the workflow scripts.
@@ -30,7 +29,7 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check --output-format=github .
       - run: uv run ruff format --check .
-      # no-commit-to-branch fails on a push to main, which is no commit there.
+      # The other hooks; the jobs run Ruff, mypy and pytest themselves.
       - run: uv run prek run --all-files --show-diff-on-failure
         env:
           SKIP: mypy,pytest,ruff-check,ruff-format,no-commit-to-branch
@@ -79,12 +78,9 @@ jobs:
             'import sys; from homeassistant.const import __version__ as v; sys.exit(0 if v == sys.argv[1] else f"Home Assistant {v}, not {sys.argv[1]}")' "$minimum"
           uv run --locked --with "pytest-homeassistant==${minimum}" pytest
 
-  # Home Assistant's own check of the integration (manifest, brand, translations, services). It
-  # skips the quality scale of a custom integration: tests/test_quality_scale.py holds that.
-  # The image of the release the tests run against (a test holds its tag equal to the Home
-  # Assistant of uv.lock); the action home-assistant/actions/hassfest
-  # runs the same image, but untagged and from a branch without versions. The digest stands beside
-  # the tag, as a tag can be moved; Renovate raises both with the pin of pytest-homeassistant.
+  # Home Assistant's own check of the integration (manifest, brand, translations, services), from
+  # its image of the release the tests run against, with tag and digest; Renovate raises both
+  # with the pin of pytest-homeassistant. tests/test_quality_scale.py holds the quality scale.
   hassfest:
     runs-on: ubuntu-latest
     timeout-minutes: 10

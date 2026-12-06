@@ -127,7 +127,7 @@ def streams(
     return listen
 
 
-# Only the id and the name matter to the integration; the rest of Lekto's answer is left out.
+# Lekto's lists, with the id and the name alone.
 CONTACTS = [
     ContactOut.model_construct(
         id=UUID("0195f3c2-7a10-7c4e-9b1d-2f6a8e4c2001"), name="Example Energy"
@@ -147,7 +147,7 @@ TAGS = [
         id=UUID("0195f3c2-7a10-7c4e-9b1d-2f6a8e4c2201"), name="Car", scope="document"
     )
 ]
-# Lekto gives every personal space the same name and shows it by its user's name.
+# The spaces; the personal ones share a name and differ by their users.
 SPACES = [
     SpaceOut.model_construct(
         id=UUID("0195f3c2-7a10-7c4e-9b1d-2f6a8e4c2301"),

@@ -1,4 +1,7 @@
-"""The coordinator of the Lekto integration: the household's numbers, every 60 seconds."""
+"""The coordinator of the Lekto integration: the household's numbers, every 60 seconds.
+
+Why it is built so: .knowledge/architecture/homeassistant-reasons-stream.md.
+"""
 
 import asyncio
 import logging
@@ -68,7 +71,7 @@ class LektoData:
 
     @property
     def system(self) -> LektoDiagnostics:
-        """Return Lekto's own state, for the entities that exist only where the token reads it."""
+        """Return Lekto's own state; raise where the token may not read it."""
         if self.diagnostics is None:
             msg = "Lekto's state is fetched only with the right system:read"
             raise RuntimeError(msg)
@@ -109,14 +112,11 @@ class LektoCoordinator(DataUpdateCoordinator[LektoData]):
         self._missing: set[str] = set()
 
     async def reload_if_rights_changed(self) -> None:
-        """Set the entry up again when Lekto names other rights than at setup.
-
-        A refused request alone does not tell; reloading on it could loop.
-        """
-        # The stream and the numbers may both be refused at once; one check is enough.
+        """Set the entry up again when Lekto names other rights than at setup."""
+        # One check at a time, and none once a reload is planned.
         if self._checking or self._reload_planned:
             return
-        # Set before asking: the second refusal comes while Lekto still answers the first.
+        # A call that comes while Lekto is asked returns above.
         self._checking = True
         try:
             me = await self.client.auth.me()
@@ -125,7 +125,7 @@ class LektoCoordinator(DataUpdateCoordinator[LektoData]):
         finally:
             self._checking = False
         changed = missing_rights(me.rights) or capabilities(me.rights) != self.capabilities
-        # An update seen while the check ran has planned the reload already.
+        # No second reload when one was planned meanwhile.
         if changed and not self._reload_planned:
             self._plan_reload()
 
@@ -158,7 +158,7 @@ class LektoCoordinator(DataUpdateCoordinator[LektoData]):
                 retry_after=self._wait(err),
             ) from err
         self._log_services(silent)
-        # An updated Lekto may speak another API: set up again. So do replicas that take turns.
+        # Another version of Lekto than at the last fetch: set up again.
         before = self.data.diagnostics if self.data else None
         if (
             diagnostics is not None
@@ -167,23 +167,23 @@ class LektoCoordinator(DataUpdateCoordinator[LektoData]):
             and not self._reload_planned
         ):
             self._plan_reload()
-        # Numbers back after a failed fetch: a lost stream tries at once, as events missed are lost.
+        # Numbers back after a failed fetch: a lost stream tries at once.
         if not self.last_update_success:
             self.stream.wake()
         return LektoData(inbox=inbox, documents=count.total, health=health, diagnostics=diagnostics)
 
     def _wait(self, err: LektoError) -> float | None:
-        """Take Lekto's wait only where it cannot hasten the fetches, and for a day at most."""
+        """Return the wait Lekto asks for, a day at most, or None where the interval stays."""
         if not isinstance(err, LektoRateLimitError) or err.retry_after is None:
             return None
         wait = min(err.retry_after, RETRY_AFTER_MAX)
-        # At setup the wait only delays the next try; later it stands in place of the interval.
+        # At setup any wait counts, later only one longer than the interval.
         return wait if not self.data or wait > UPDATE_INTERVAL.total_seconds() else None
 
     async def _diagnostics(self) -> tuple[LektoDiagnostics | None, dict[str, LektoServerError]]:
         """Fetch the state of the jobs, the services and the versions, if the token may.
 
-        The services that did not answer come with their error, as the log waits for the rest.
+        The services that did not answer come with their error.
         """
         if Capability.DIAGNOSTICS not in self.capabilities:
             return None, {}
@@ -207,7 +207,7 @@ class LektoCoordinator(DataUpdateCoordinator[LektoData]):
         return diagnostics, silent
 
     async def _unless_missing[T](self, request: Awaitable[T]) -> T | LektoServerError:
-        """Lekto runs without a search index or a classifier, and answers 503 for them then."""
+        """Return the answer of a request, or the error of a service that does not answer."""
         try:
             return await request
         except LektoServerError as err:
@@ -216,8 +216,7 @@ class LektoCoordinator(DataUpdateCoordinator[LektoData]):
     def _log_services(self, silent: dict[str, LektoServerError]) -> None:
         """Say once that a service stopped answering, and once that it is back.
 
-        Only a fetch that worked as a whole says so: while Lekto is down as a whole, Home
-        Assistant's own line is the one.
+        Called only after a fetch that worked as a whole.
         """
         for service in SERVICES:
             if (err := silent.get(service)) is not None:
@@ -230,5 +229,5 @@ class LektoCoordinator(DataUpdateCoordinator[LektoData]):
 
 
 def too_old_or(err: LektoError, key: str) -> str:
-    """Name a request the connected Lekto does not take yet apart: updating Lekto fixes it."""
+    """Return ``lekto_too_old`` for a request Lekto does not take yet, else ``key``."""
     return "lekto_too_old" if isinstance(err, LektoUnsupportedError) else key

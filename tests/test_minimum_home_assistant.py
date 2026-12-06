@@ -11,7 +11,7 @@ import pytest
 ROOT = Path(__file__).parent.parent
 MINIMUM = json.loads((ROOT / "hacs.json").read_text(encoding="utf-8"))["homeassistant"]
 SHORT = ".".join(MINIMUM.split(".")[:2])
-# A release ends at a digit, so one at a sentence's end counts and 2026.11.0.1 is no release.
+# A release as a text names it, also at a sentence's end; 2026.11.0.1 is none.
 RELEASE = r"(?<![\d.])20[0-9]{2}\.[0-9]+(?:\.[0-9]+)?(?!\.?\d)"
 PAGES = sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / "docs").glob("*.md"))
 

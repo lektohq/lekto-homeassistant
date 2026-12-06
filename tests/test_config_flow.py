@@ -148,7 +148,7 @@ async def test_user_unreadable_address(hass: HomeAssistant, lekto: MagicMock) ->
 
 @pytest.mark.parametrize("token", [f"{TOKEN}\n", f" {TOKEN}\r\n", f"\t{TOKEN} "])
 async def test_user_token_trimmed(hass: HomeAssistant, lekto_class: MagicMock, token: str) -> None:
-    """Blanks and line ends around the token, as a copy may bring them, are left out."""
+    """Blanks and line ends around the token are left out."""
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
 
     result = await hass.config_entries.flow.async_configure(
@@ -437,7 +437,7 @@ async def test_reconfigure(
     placeholders = result["description_placeholders"]
     assert placeholders is not None
     assert placeholders["name"] == "Lekto"
-    # The form comes filled with what the entry holds, so only the change needs typing.
+    # The form comes filled with what the entry holds.
     assert result["data_schema"] is not None
     suggested = {
         str(key): key.description["suggested_value"]

@@ -1,4 +1,7 @@
-"""Tests of the Lekto integration."""
+"""Tests of the Lekto integration.
+
+Why they and the CI are built so: .knowledge/architecture/homeassistant-reasons-tests-ci.md.
+"""
 
 from datetime import timedelta
 from typing import TYPE_CHECKING
@@ -26,7 +29,7 @@ async def setup_integration(hass: HomeAssistant, entry: MockConfigEntry) -> bool
 
 async def next_update(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
     """Let the coordinator's interval pass and its refresh finish."""
-    # The coordinator adds a fraction of a second to 60 seconds and refreshes in the background.
+    # One second past the coordinator's interval.
     freezer.tick(timedelta(seconds=61))
     async_fire_time_changed(hass)
     await hass.async_block_till_done(wait_background_tasks=True)

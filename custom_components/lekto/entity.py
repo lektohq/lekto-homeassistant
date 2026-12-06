@@ -1,4 +1,7 @@
-"""The base of the Lekto integration's entities."""
+"""The base of the Lekto integration's entities.
+
+Why it is built so: .knowledge/architecture/homeassistant-reasons-stream.md.
+"""
 
 from homeassistant.const import CONF_URL
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
@@ -31,6 +34,6 @@ class LektoCoordinatorEntity(CoordinatorEntity[LektoCoordinator], LektoEntity):
     """An entity that shows the coordinator's numbers and is unavailable while they fail."""
 
     def __init__(self, coordinator: LektoCoordinator, key: str) -> None:
-        """Follow the coordinator; neither base calls the other's constructor."""
+        """Call the constructor of each base."""
         CoordinatorEntity.__init__(self, coordinator)
         LektoEntity.__init__(self, coordinator, key)

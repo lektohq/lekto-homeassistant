@@ -194,7 +194,7 @@ async def test_reconnect_waits_at_most(
     failing = streams(*([lost] * 9), [event("document.filed")])
 
     def listen(**arguments: Any) -> AsyncIterator[EventMessage]:
-        # pylekto gives a connection up after ten seconds: longer than the first wait.
+        # A try that takes ten seconds, longer than the first wait.
         freezer.tick(10)
         return failing(**arguments)
 
@@ -239,10 +239,7 @@ async def test_cancelled_is_no_loss(
     config_entry: MockConfigEntry,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Unloading or stopping cancels the listening, which is no loss.
-
-    A loss at shutdown would turn the entity unavailable, and its last event could not be restored.
-    """
+    """Unloading or stopping cancels the listening, which is no loss."""
     lekto.events.listen.side_effect = streams([event("document.received")])
 
     with caplog.at_level(logging.INFO, "custom_components.lekto.stream"):
@@ -258,11 +255,7 @@ async def test_cancelled_is_no_loss(
 async def test_stream_ends_with_its_entry(
     hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry
 ) -> None:
-    """One stream is open after setup and after a reload, none after unloading.
-
-    A stream left open by a reload would pass every event on once more, and Lekto refuses a
-    user's streams beyond its limit.
-    """
+    """One stream is open after setup and after a reload, none after unloading."""
     open_streams: list[int] = []
 
     async def stream(
@@ -371,7 +364,7 @@ async def _flows_after_numbers(hass: HomeAssistant, entry: MockConfigEntry, with
 
     async_dispatcher_connect(hass, connection_signal(entry), note)
     await entry.runtime_data.async_refresh()
-    # The stream is a background task, which Home Assistant's waiting leaves out.
+    # The stream is a background task: wait for its signal.
     with suppress(TimeoutError):
         async with asyncio.timeout(within):
             await flows.wait()
@@ -461,7 +454,7 @@ async def test_wait_not_ended(
 
     with patch("custom_components.lekto.stream.sleep", lambda _: asyncio.Event().wait()):
         await _set_up(hass, config_entry)
-        # Numbers that fail and come back would wake a wait that Lekto did not ask for.
+        # The numbers fail and come back during the wait.
         for before in numbers[:-1]:
             lekto.inbox.summary.side_effect = before
             await config_entry.runtime_data.async_refresh()

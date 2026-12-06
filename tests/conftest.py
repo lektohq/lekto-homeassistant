@@ -63,7 +63,7 @@ def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
 
 @pytest.fixture(autouse=True)
 def no_stream(request: pytest.FixtureRequest) -> Iterator[None]:
-    """Keep the event stream off, as tests wait for background tasks; ``stream`` marks its own."""
+    """Keep the event stream off; a test marked ``stream`` runs its own."""
     if request.node.get_closest_marker("stream"):
         yield
         return
@@ -77,7 +77,7 @@ async def quiet_stream(
     """Stand for an event stream that flows and stays open without an event."""
     on_connected()
     await asyncio.Event().wait()
-    # Never reached; the yield makes this an async generator, as listen() is.
+    # Never reached; the yield makes this an async generator.
     yield event("document.received")
 
 
@@ -85,8 +85,8 @@ async def quiet_stream(
 def lekto_class() -> Iterator[MagicMock]:
     """Replace pylekto's client class with one whose clients answer from the fixtures.
 
-    pylekto's own client is built first, so that what it refuses (an address with a user, a
-    token no header carries) reaches the integration as it would.
+    pylekto's own client is built first and raises what it refuses: an address with a user, a
+    token no header carries.
     """
     with patch("custom_components.lekto.LektoClient", autospec=True) as client_class:
         client: MagicMock = client_class.return_value

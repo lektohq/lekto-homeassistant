@@ -1,11 +1,8 @@
 """Every action the workflows use is pinned to a commit.
 
-Run with `python3 -m unittest discover -s .github/scripts`. A tag can be moved to other code
-after the fact, a commit cannot; `release.yml` attaches the archive to the release with
-`contents: write`. The version stands in a comment beside the commit (`@<sha> # v6.1.0`):
-Renovate reads it to update both, and leaves a commit without one alone. The image of hassfest
-stands with its tag and digest for the same reason, and no checkout leaves the token in the
-working tree.
+Run with `python3 -m unittest discover -s .github/scripts`. An action stands with its commit
+and its version in a comment beside it (`@<sha> # v6.1.0`), an image with its tag and digest,
+and no checkout leaves the token in the working tree.
 """
 
 import re
@@ -20,7 +17,7 @@ IMAGE = re.compile(r"^\s*(?:[A-Z_]*IMAGE|image|container):\s*(\S+)\s*(?:#.*)?$")
 PINNED_IMAGE = re.compile(r"[^@:\s]+(?::\d+)?[^@\s]*:[^@\s]+@sha256:[0-9a-f]{64}")
 CHECKOUT = re.compile(r"^(\s*)(-\s+)?uses:\s*actions/checkout@")
 DASH = re.compile(r"^(\s*)-\s")
-# Whatever the registry: a tag alone can be moved.
+# A docker command that takes an image.
 COMMAND = re.compile(r"\bdocker\s+(?:(?:container|image)\s+)?(?:run|pull|create)\b")
 VARIABLE = re.compile(r"\$\{?[A-Za-z_]*IMAGE\}?")
 SEPARATOR = re.compile(r"&&|\|\||;|\|")

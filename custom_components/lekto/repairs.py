@@ -1,4 +1,7 @@
-"""Repairs of the Lekto integration: a capability the token lost, a Lekto too old for it."""
+"""Repairs of the Lekto integration: a capability the token lost, a Lekto too old for it.
+
+Why it is built so: .knowledge/architecture/homeassistant-reasons-setup.md.
+"""
 
 import logging
 from typing import TYPE_CHECKING, Any
@@ -34,11 +37,11 @@ def note_issues(
     A Lekto newer than pylekto knows runs on, read as the newest API pylekto speaks
     (.knowledge/decisions/2026-12-03-client-compatibility.md): no repair, a line in the log.
 
-    Every repair of the entry is raised here, as the refresh removes those it does not see again.
+    A repair of the entry that is not raised again here is removed.
     """
-    # An entry from before capabilities were kept knows only what it has now.
+    # An entry without kept capabilities starts from those it has now.
     stored: list[str] = entry.data.get(CONF_CAPABILITIES, [str(c) for c in given])
-    # A value of another version stays, so that version still knows it after a downgrade.
+    # A kept value this version does not know stays.
     kept = sorted({*stored, *given})
     lost = [c for c in ENTITY_KEYS if c in stored and c not in given]
     # Issues of this entry not raised again here, such as one of another version, go.
@@ -56,7 +59,7 @@ def note_issues(
                 data={"entry_id": entry.entry_id, "capability": str(capability)},
             )
         fit = api_fit(me.api_version)
-        # The integration goes on: much of the API may still work, and the repair says what to do.
+        # The setup goes on beside the repair.
         if fit in {"older", "unknown"}:
             ir.async_create_issue(
                 hass,
@@ -83,7 +86,7 @@ def note_issues(
 
 
 def _placeholders(entry: LektoConfigEntry, capability: Capability) -> dict[str, str]:
-    """Name the entry, as a household may run two instances, and the rights it lacks."""
+    """Name the entry and the rights it lacks."""
     return {"name": entry.title, "rights": rights_text(RIGHTS[capability])}
 
 
@@ -114,10 +117,10 @@ class CapabilityLostRepair(RepairsFlow):
     async def async_step_remove_entities(
         self, user_input: dict[str, Any] | None = None
     ) -> RepairsFlowResult:
-        """Remove the capability's entities and forget it, so the repair does not come back."""
+        """Remove the capability's entities and forget the capability."""
         if user_input is None:
             return self.async_show_form(step_id="remove_entities", data_schema=probatio.Schema({}))
-        # A new token may have brought the capability back while the flow was open.
+        # The flow ends when the repair is gone meanwhile.
         issue = _lost_issue_id(self._entry, self._capability)
         if ir.async_get(self.hass).async_get_issue(DOMAIN, issue) is None:
             return self.async_abort(reason="issue_gone")

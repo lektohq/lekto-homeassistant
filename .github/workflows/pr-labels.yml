@@ -4,9 +4,7 @@ on:
   pull_request:
     types: [opened, reopened, synchronize, labeled, unlabeled]
 
-# GitHub emits one `labeled` event per label, so a bot applying several labels queues several
-# runs within a second. They are serialised rather than cancelled: Renovate reads every check run
-# on the head commit and takes `cancelled` for neither pass nor fail, which parks its branch.
+# The runs of one pull request are serialised, not cancelled.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: false
@@ -31,9 +29,7 @@ jobs:
             breaking-change bugfix ci dependencies dev-deps documentation
             enhancement maintenance new-feature performance refactor
         run: |
-          # A bot opens the pull request first and adds its labels in a second call, so the
-          # event and an immediate read can see none. A failure sticks to the commit, so wait
-          # for the labels before calling the pull request unlabelled.
+          # Wait for the labels before calling the pull request unlabelled.
           matched=""
           count=0
           for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
@@ -66,7 +62,7 @@ jobs:
             exit 1
           fi
 
-          # The version bump follows the labels, so two of them make it a matter of chance.
+          # A second category label fails the check.
           if [ "$count" -gt 1 ]; then
             echo "::error title=Too many labels::This pull request needs exactly one category label, it has ${count}: ${matched}"
             exit 1
