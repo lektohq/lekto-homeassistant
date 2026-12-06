@@ -233,7 +233,7 @@ async def test_event_taken_before_a_loss(
         assert not config_entry.runtime_data.stream.connected
         assert states == [STATE_UNAVAILABLE, STATE_UNKNOWN]
         fetched.set()
-        # The events are background tasks, which Home Assistant's waiting leaves out.
+        # The events are background tasks: wait for the loss itself.
         async with asyncio.timeout(1):
             await lost.wait()
 
@@ -281,8 +281,7 @@ async def test_event_after_a_reload_while_lost(
 ) -> None:
     """Reloaded while the stream is lost, the entity knows no time of its last event any more.
 
-    Home Assistant restores that time from the state at removal, which was unavailable. The next
-    event then changes the state from unknown: a trigger must not skip changes from unknown.
+    The next event then changes the state from unknown.
     """
     changes: list[tuple[str | None, str]] = []
 

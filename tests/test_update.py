@@ -58,7 +58,7 @@ async def test_up_to_date(
 async def test_updated_before_next_look(
     hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry
 ) -> None:
-    """Updated in place, Lekto still names the release it found; it is installed, so no link."""
+    """Updated in place, Lekto still names the release it found; the installed one has no link."""
     lekto.version.get.return_value = version(update_available=False)
 
     await setup_integration(hass, config_entry)

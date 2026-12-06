@@ -577,7 +577,7 @@ async def test_several_tags_take_all(
 async def test_outside_the_inbox(
     hass: HomeAssistant, lekto: MagicMock, loaded: MockConfigEntry
 ) -> None:
-    """Off takes the documents not in the inbox, as Lekto's own false does."""
+    """Off takes the documents not in the inbox."""
     await _call(hass, loaded, "list_documents", inbox=False)
 
     lekto.documents.page.assert_awaited_once_with(
@@ -742,7 +742,7 @@ async def test_list_limit(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
 async def test_single_values(
     hass: HomeAssistant, lekto: MagicMock, loaded: MockConfigEntry
 ) -> None:
-    """A single lane or field may come without a list, as YAML writes it."""
+    """A single lane or field may come without a list."""
     response = await _call(
         hass, loaded, "list_documents", lane="red", contact="Example Energy", fields="lane"
     )

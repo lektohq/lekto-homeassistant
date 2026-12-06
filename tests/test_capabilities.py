@@ -68,7 +68,7 @@ async def test_minimal(hass: HomeAssistant, lekto: MagicMock) -> None:
     lekto.search.status.assert_not_called()
     lekto.classifier.status.assert_not_called()
     assert entry.data[CONF_CAPABILITIES] == []
-    # What the token never had, it did not lose: no repair.
+    # No repair for a capability the token never had.
     assert [issue for domain, issue in ir.async_get(hass).issues if domain == DOMAIN] == []
 
 

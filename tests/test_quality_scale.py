@@ -1,8 +1,7 @@
 """The quality scale: what Home Assistant's hassfest checks only for integrations in its core.
 
-hassfest skips ``quality_scale.yaml`` and the checks of its rules for a custom integration, so the
-tier in ``manifest.json`` is the integration's own word. These tests hold what hassfest would
-check; the rules it checks through a flow or a setup are held by the tests of those.
+These tests hold what hassfest would check; the rules it checks through a flow or a setup are
+held by the tests of those.
 """
 
 import ast
@@ -20,7 +19,7 @@ from custom_components.lekto.const import MINIMUM_LEKTO
 
 INTEGRATION = Path(__file__).parent.parent / "custom_components" / "lekto"
 
-# hassfest asks for each rule of its ALL_RULES (Home Assistant 2026.11); a release may add some.
+# The rules of hassfest's ALL_RULES (Home Assistant 2026.11).
 RULES = {
     "action-exceptions",
     "action-setup",
@@ -140,7 +139,7 @@ def test_config_entry_named_once() -> None:
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
         if (isinstance(node, ast.Name) and node.id == "ConfigEntry")
         or (isinstance(node, ast.Attribute) and node.attr == "ConfigEntry")
-        # An import under another name hides every later use from the two checks above.
+        # An import of ConfigEntry under another name counts too.
         or (isinstance(node, ast.alias) and node.name.rpartition(".")[2] == "ConfigEntry")
     }
 
@@ -186,7 +185,7 @@ def test_tests_run_the_shipped_pylekto() -> None:
 
 
 VERSION = re.compile(r"(?<![\w.])v?(\d+(?:\.\d+){1,3})\b")
-# Home Assistant is numbered by year and month; the documentation names no other version.
+# A release of Home Assistant, which is no version of Lekto.
 HOME_ASSISTANT = re.compile(r"20\d\d\.\d+(?:\.\d+)?")
 
 
