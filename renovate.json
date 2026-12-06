@@ -41,7 +41,7 @@
       ]
     },
     {
-      "description": "pylekto: the manifest and the dev group of pyproject.toml in one pull request, so the tests run what users get",
+      "description": "pylekto: the manifest and the dev group of pyproject.toml in one pull request",
       "matchPackageNames": [
         "pylekto"
       ],

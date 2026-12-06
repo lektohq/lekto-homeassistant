@@ -24,7 +24,7 @@ jobs:
         env:
           TAG: ${{ github.event.release.tag_name }}
         run: |
-          # Home Assistant refuses any other version, and the archive would hang on the release.
+          # The tag is vX.Y.Z, or the release stops.
           if ! [[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
             echo "::error title=Bad tag::The tag ${TAG} is not of the form vX.Y.Z"
             exit 1
@@ -34,7 +34,7 @@ jobs:
           jq --arg version "$version" '.version = $version' "$manifest" > manifest.json.new
           mv manifest.json.new "$manifest"
           jq -e --arg version "$version" '.version == $version' "$manifest"
-      # The files of the integration at the top of the archive, as the Marketplace unpacks it.
+      # The files of the integration at the top of the archive.
       - name: Pack the integration
         working-directory: custom_components/lekto
         run: zip -r "${GITHUB_WORKSPACE}/lekto.zip" . -x '*__pycache__*'
