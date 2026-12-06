@@ -55,7 +55,8 @@ CI also runs hassfest, Home Assistant's own check of the integration, from its i
 - Home Assistant comes with `pytest-homeassistant`, one package per Home Assistant release, which
   pins `homeassistant` exactly. The dev group pins `pytest-homeassistant` exactly too, and a test
   holds the tag of the image of hassfest equal to `homeassistant` in `uv.lock`, so the upkeep of
-  the lock cannot raise Home Assistant alone; Renovate raises pin, lock and image together.
+  the lock cannot raise Home Assistant alone; Renovate raises pin, lock and image together, to
+  the newest release without the days it waits for other updates.
 - The minimum Home Assistant is raised by hand only; `hacs.json` is its one source. A test ties
   the README, the pages of `docs/`, `.github/release-drafter.yml`, `CLAUDE.md` and this file to
   it and keeps the pin in `pyproject.toml` from falling below it. CI tests twice: against
