@@ -25,7 +25,7 @@ dev = [
     "pytest-cov>=7.1.0",
     # Exactly the Home Assistant the tests run against, which the image of hassfest in ci.yml checks
     # too; Renovate raises both together. The minimum lives in hacs.json.
-    "pytest-homeassistant==2026.11.0",
+    "pytest-homeassistant==2026.12.0",
     "ruff>=0.17.3",
     "typos>=1.51.1",
     "yamllint>=1.38.0",

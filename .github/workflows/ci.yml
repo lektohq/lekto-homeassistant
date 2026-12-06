@@ -86,7 +86,7 @@ jobs:
     timeout-minutes: 10
     env:
       # renovate: datasource=docker depName=ghcr.io/home-assistant/hassfest
-      HASSFEST_IMAGE: ghcr.io/home-assistant/hassfest:2026.11.0@sha256:f9ac52cfe0f7b8770334f191e6713aa9f10f0906a989bd38d75a4933534144c7
+      HASSFEST_IMAGE: ghcr.io/home-assistant/hassfest:2026.12.0@sha256:fde7847abc1fcbd73ca89b69b11b2d0335111fd001d6e5c03770d4a098ebd761
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
