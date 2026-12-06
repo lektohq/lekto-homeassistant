@@ -1,6 +1,5 @@
 """The update entity: Lekto's version and the newest release."""
 
-from datetime import timedelta
 from typing import TYPE_CHECKING
 from unittest.mock import patch
 
@@ -10,22 +9,15 @@ from homeassistant.components.update import ATTR_INSTALLED_VERSION, ATTR_LATEST_
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNKNOWN, EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
+from pytest_homeassistant.common import MockConfigEntry
 
-from . import setup_integration
+from . import answer_as, next_update, setup_integration
 from .const import INSTANCE_ID, me, version
 
 if TYPE_CHECKING:
     from unittest.mock import MagicMock
 
 UPDATE = "update.lekto"
-
-
-async def _next_update(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
-    # The coordinator adds a fraction of a second to 60 seconds and refreshes in the background.
-    freezer.tick(timedelta(seconds=61))
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done(wait_background_tasks=True)
 
 
 @pytest.mark.usefixtures("lekto")
@@ -108,8 +100,7 @@ async def test_without_right(
 ) -> None:
     """Without ``system:read`` there is no update entity, and nothing asks for the version."""
     rights = [r for r in me().rights if r != "system:read"]
-    lekto.connect.return_value = me(rights=rights)
-    lekto.auth.me.return_value = me(rights=rights)
+    answer_as(lekto, rights=rights)
 
     await setup_integration(hass, config_entry)
 
@@ -130,8 +121,27 @@ async def test_lekto_updated(
     )
 
     with patch.object(hass.config_entries, "async_schedule_reload") as reload:
-        await _next_update(hass, freezer)
-        await _next_update(hass, freezer)
+        await next_update(hass, freezer)
+        await next_update(hass, freezer)
+
+    reload.assert_called_once_with(config_entry.entry_id)
+
+
+async def test_replicas_reload_once(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Two replicas of different versions that take turns set the entry up again only once."""
+    await setup_integration(hass, config_entry)
+
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        for lekto_version in ["0.19.2", "0.19.1", "0.19.2"]:
+            lekto.version.get.return_value = version(
+                lekto_version=lekto_version, latest=None, update_available=False
+            )
+            await next_update(hass, freezer)
 
     reload.assert_called_once_with(config_entry.entry_id)
 
@@ -147,7 +157,7 @@ async def test_other_version_than_at_setup(
 
     with patch.object(hass.config_entries, "async_schedule_reload") as reload:
         await setup_integration(hass, config_entry)
-        await _next_update(hass, freezer)
+        await next_update(hass, freezer)
 
     reload.assert_not_called()
 
@@ -162,6 +172,6 @@ async def test_lekto_same_version(
     await setup_integration(hass, config_entry)
 
     with patch.object(hass.config_entries, "async_schedule_reload") as reload:
-        await _next_update(hass, freezer)
+        await next_update(hass, freezer)
 
     reload.assert_not_called()

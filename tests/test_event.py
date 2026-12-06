@@ -1,13 +1,14 @@
 """The document event: what happened last to one of the household's documents."""
 
 import asyncio
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import UUID
 
 import pytest
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, EventStateChangedData, State, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_state_change_event
 from pylekto import LektoConnectionError
 from pylekto.models import EventMessage
@@ -15,6 +16,7 @@ from pytest_homeassistant.common import mock_restore_cache_with_extra_data
 
 from custom_components.lekto.const import CONF_EVENT_FIELDS, EVENT_FIELDS
 from custom_components.lekto.event import LektoDocumentEvent, document_fields
+from custom_components.lekto.stream import connection_signal
 
 from . import setup_integration
 from .const import DOCUMENT_ID, document, event, me, streams
@@ -61,6 +63,7 @@ async def test_no_event_yet(
             event("document.review_required", lane="purple"),
             ("review_required", {"document_id": DOCUMENT_ID}),
         ),
+        (event("document.filed", lane="green"), ("filed", {"document_id": DOCUMENT_ID})),
         (event("document.received", document_id=None), ("received", {})),
     ],
 )
@@ -71,7 +74,7 @@ async def test_event(
     message: EventMessage,
     expected: tuple[str, dict[str, str]],
 ) -> None:
-    """Each kind triggers with the document's id, and the lane when Lekto names a known one."""
+    """Each kind triggers with the document's id, and the lane of a review: yellow or red."""
     lekto.events.listen.side_effect = streams([message])
 
     await setup_integration(hass, config_entry)
@@ -191,9 +194,11 @@ async def test_unavailable_without_stream(
 async def test_event_taken_before_a_loss(
     hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry
 ) -> None:
-    """An event that waits for its fields when the stream is lost still shows before the loss."""
+    """Events that wait for their fields when the stream is lost still show before the loss."""
     fetched = asyncio.Event()
+    lost = asyncio.Event()
     states: list[str] = []
+    fired: list[str] = []
 
     async def get(_document_id: object) -> object:
         await fetched.wait()
@@ -204,11 +209,23 @@ async def test_event_taken_before_a_loss(
         state = change.data["new_state"]
         assert state is not None
         states.append(state.state)
+        if event_type := state.attributes.get("event_type"):
+            fired.append(event_type)
+        if fetched.is_set() and state.state == STATE_UNAVAILABLE:
+            lost.set()
+
+    flowing = streams(
+        [event("document.received"), event("document.filed"), LektoConnectionError("broken off")]
+    )
+
+    def listen(**arguments: Any) -> AsyncIterator[EventMessage]:
+        # The numbers the events fetch end the waits; every later try fails.
+        if lekto.events.listen.call_count > 1:
+            return streams(LektoConnectionError("refused"))(**arguments)
+        return flowing(**arguments)
 
     lekto.documents.get.side_effect = get
-    lekto.events.listen.side_effect = streams(
-        [event("document.received"), LektoConnectionError("broken off")]
-    )
+    lekto.events.listen.side_effect = listen
     async_track_state_change_event(hass, ENTITY_ID, changed)
 
     with patch("custom_components.lekto.stream.sleep", lambda _: asyncio.Event().wait()):
@@ -216,11 +233,14 @@ async def test_event_taken_before_a_loss(
         assert not config_entry.runtime_data.stream.connected
         assert states == [STATE_UNAVAILABLE, STATE_UNKNOWN]
         fetched.set()
-        await hass.async_block_till_done()
+        # The events are background tasks, which Home Assistant's waiting leaves out.
+        async with asyncio.timeout(1):
+            await lost.wait()
 
-    assert len(states) == 4
-    assert states[2] not in {STATE_UNAVAILABLE, STATE_UNKNOWN}
-    assert states[3] == STATE_UNAVAILABLE
+    assert len(states) == 5
+    assert all(state not in {STATE_UNAVAILABLE, STATE_UNKNOWN} for state in states[2:4])
+    assert fired == ["received", "filed"]
+    assert states[4] == STATE_UNAVAILABLE
     assert await hass.config_entries.async_unload(config_entry.entry_id)
 
 
@@ -236,8 +256,10 @@ async def test_event_that_fails_is_no_longer_taken(
         raise RuntimeError(message)
 
     lekto.documents.get.side_effect = get
+    # The reloaded stream's first try fails; numbers back after a failed fetch end its wait.
     lekto.events.listen.side_effect = streams(
-        [event("document.received"), LektoConnectionError("broken off")]
+        [event("document.received"), LektoConnectionError("broken off")],
+        LektoConnectionError("refused"),
     )
 
     with patch("custom_components.lekto.stream.sleep", lambda _: asyncio.Event().wait()):
@@ -270,8 +292,10 @@ async def test_event_after_a_reload_while_lost(
         assert new is not None
         changes.append((old.state if old else None, new.state))
 
+    # The reloaded stream's first try fails; numbers back after a failed fetch end its wait.
     lekto.events.listen.side_effect = streams(
         [event("document.received"), LektoConnectionError("broken off")],
+        LektoConnectionError("refused"),
         [event("document.filed")],
     )
 
@@ -281,6 +305,20 @@ async def test_event_after_a_reload_while_lost(
         async_track_state_change_event(hass, ENTITY_ID, changed)
         assert await hass.config_entries.async_reload(config_entry.entry_id)
         await hass.async_block_till_done()
+        flows = asyncio.Event()
+
+        @callback
+        def note() -> None:
+            flows.set()
+
+        async_dispatcher_connect(hass, connection_signal(config_entry), note)
+        coordinator = config_entry.runtime_data
+        lekto.inbox.summary.side_effect = LektoConnectionError("refused")
+        await coordinator.async_refresh()
+        lekto.inbox.summary.side_effect = None
+        await coordinator.async_refresh()
+        async with asyncio.timeout(1):
+            await flows.wait()
 
     assert lost is not None
     assert lost.state == STATE_UNAVAILABLE

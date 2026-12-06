@@ -1,10 +1,11 @@
 """Fixtures of the integration's tests: Lekto's answers from files instead of a Lekto."""
 
 import asyncio
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from unittest.mock import AsyncMock, MagicMock, create_autospec, patch
 
 import pytest
+from pylekto import LektoClient
 from pylekto.resources.auth import AuthResource
 from pylekto.resources.documents import DocumentsResource
 from pylekto.resources.events import EventsResource
@@ -25,6 +26,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.lekto.const import DOMAIN
 from custom_components.lekto.stream import LektoStream
 
+from . import setup_integration
 from .const import (
     ACCEPTED,
     CONTACTS,
@@ -50,6 +52,7 @@ from .const import (
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable, Iterator
 
+    from homeassistant.core import HomeAssistant
     from pylekto.models import EventMessage
 
 
@@ -80,9 +83,19 @@ async def quiet_stream(
 
 @pytest.fixture
 def lekto_class() -> Iterator[MagicMock]:
-    """Replace pylekto's client class with one whose clients answer from the fixtures."""
+    """Replace pylekto's client class with one whose clients answer from the fixtures.
+
+    pylekto's own client is built first, so that what it refuses (an address with a user, a
+    token no header carries) reaches the integration as it would.
+    """
     with patch("custom_components.lekto.LektoClient", autospec=True) as client_class:
-        client = client_class.return_value
+        client: MagicMock = client_class.return_value
+
+        def build(url: str, token: str, **options: Any) -> MagicMock:
+            LektoClient(url, token, **options)
+            return client
+
+        client_class.side_effect = build
         client.connect.return_value = me()
         client.auth = create_autospec(AuthResource, instance=True)
         client.auth.me.return_value = me()
@@ -123,6 +136,16 @@ def lekto(lekto_class: MagicMock) -> MagicMock:
     """Return the client the integration makes."""
     client: MagicMock = lekto_class.return_value
     return client
+
+
+@pytest.fixture
+async def loaded(
+    hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry
+) -> MockConfigEntry:
+    """Return the entry, set up with the client of ``lekto`` and every right."""
+    assert await setup_integration(hass, config_entry)
+    assert config_entry.runtime_data.client is lekto
+    return config_entry
 
 
 @pytest.fixture

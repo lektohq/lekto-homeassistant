@@ -10,6 +10,7 @@ from time import monotonic
 from typing import TYPE_CHECKING, Final, Protocol
 
 from pylekto import LektoError
+from pylekto.models import SpaceOut
 
 from .capabilities import Capability
 
@@ -96,11 +97,14 @@ class LektoNames:
     async def ids(self, kind: Kind, name: str) -> list[UUID]:
         """Return the ids of everything of ``kind`` called ``name``, whatever its case.
 
-        A name not found fetches the names again, unless they were fetched a minute ago.
+        A name not found fetches the names again, unless they were fetched a minute ago. Where
+        Lekto could not be asked, its error is raised: the name may be one made since.
         """
         found = self._ids(await self._get(kind, MAX_AGE), name)
         if not found:
             found = self._ids(await self._get(kind, MIN_AGE), name)
+        if not found and kind in self._failed:
+            raise self._failed[kind][1].with_traceback(None)
         return found
 
     async def name(self, kind: Kind, item_id: UUID) -> str | None:
@@ -136,12 +140,14 @@ class LektoNames:
                 try:
                     items: Sequence[_Named] = await self._lists()[kind]()
                 except LektoError as err:
+                    # The names known from before stay better than none.
                     self._failed[kind] = (monotonic(), err)
-                    raise
-                self._names[kind] = {item.id: item.name for item in items}
-                self._fetched[kind] = monotonic()
-                self._failed.pop(kind, None)
-                _LOGGER.debug("Fetched %d names of kind %s", len(items), kind)
+                    _LOGGER.debug("Could not fetch the names of kind %s again: %s", kind, err)
+                else:
+                    self._names[kind] = {item.id: _label(item) for item in items}
+                    self._fetched[kind] = monotonic()
+                    self._failed.pop(kind, None)
+                    _LOGGER.debug("Fetched %d names of kind %s", len(items), kind)
             if kind not in self._names:
                 # Its refusal stays the answer for now: no names would call every name unknown.
                 raise self._failed[kind][1].with_traceback(None)
@@ -152,10 +158,20 @@ class LektoNames:
         return {
             Kind.CONTACT: client.contacts.list,
             Kind.DOCUMENT_TYPE: client.document_types.list,
-            Kind.TAG: client.tags.list,
+            # Groups and topics are tags too; a name stands for a tag of documents only.
+            Kind.TAG: lambda: client.tags.list(scope="document"),
             # Every space of the household, not only the token's user's.
             Kind.SPACE: lambda: client.spaces.list(all_users=True),
         }
+
+
+def _label(item: _Named) -> str:
+    """Lekto gives every personal space one name and shows it by its user's, as here."""
+    if isinstance(item, SpaceOut) and item.personal_of is not None:
+        for member in item.members:
+            if member.user_id == item.personal_of:
+                return member.display_name or member.username
+    return item.name
 
 
 async def name_or_none(names: LektoNames, kind: Kind, item_id: UUID) -> str | None:

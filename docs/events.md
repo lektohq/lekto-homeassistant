@@ -1,9 +1,11 @@
 # Document event
 
-The event entity **Document** (`event.lekto_document`) fires when a document of the household comes
-in, is filed or waits for someone to look at it. It carries the document's id and, when a review is
-needed, the lane; no title, contact or type, which stay in Lekto. It needs the rights
-`documents:read` and `admin:documents_all` ([setup](setup.md)).
+The event entity **Document** (`event.lekto_document`, the English id; the id a Home Assistant set
+up in German gives it stands in the table of [Entity ids](sensors.md#entity-ids)) fires when a
+document of the household comes in, is filed or waits for someone to look at it. It carries the
+document's id and, when a review is needed, the lane; by default no title, contact or type: pick
+them in the options ([fields](#fields)). It needs the rights `documents:read` and
+`admin:documents_all` ([setup](setup.md)).
 
 The events come on a connection of their own, Lekto's event stream. While the integration has no
 such connection, the entity is unavailable; it is back as soon as the stream flows again, before
@@ -39,7 +41,7 @@ restarts.
 | `contact` | The contact's name | `master_data:read` |
 | `document_type` | The document type's name | `master_data:read` |
 | `tags` | The names of its tags, as a list, closed ones too | `master_data:read` |
-| `space` | The name of its space | `spaces:read` (with `admin:documents_all`) |
+| `space` | The name of its space; a personal space's is its user's name, as Lekto shows it | `spaces:read` (with `admin:documents_all`) |
 
 The options offer only the fields the token's rights allow, and nothing without the rights of
 the document event. A field Lekto cannot give at the

@@ -9,7 +9,8 @@
       "invalid_auth": "Lekto does not accept the token: it is unknown, expired or revoked.",
       "missing_rights": "The token lacks rights. It needs {rights}.",
       "unknown": "Unexpected error.",
-      "unsupported": "The server does not answer as Lekto does: the address leads elsewhere, or Lekto is too old for this integration, which needs Lekto {minimum} or newer."
+      "unsupported": "The server does not answer as Lekto does: the address leads elsewhere, or Lekto is too old for this integration, which needs Lekto {minimum} or newer.",
+      "url_with_user": "The address carries a user or a password, which Lekto would get in place of the token. Enter the address without them."
     },
     "step": {
       "reauth_confirm": {
@@ -169,6 +170,9 @@
     "file_refused": {
       "message": "Lekto refused the file: {error}"
     },
+    "file_without_type": {
+      "message": "Home Assistant passes on only a file whose name ends in its type's extension, such as .pdf."
+    },
     "invalid_auth": {
       "message": "Lekto does not accept the token: it is unknown, expired or revoked."
     },
@@ -189,6 +193,9 @@
     },
     "update_failed": {
       "message": "Failed to fetch the numbers from Lekto: {error}"
+    },
+    "url_with_user": {
+      "message": "The address carries a user or a password, which Lekto would get in place of the token. Reconfigure the entry with the address without them."
     },
     "wrong_instance": {
       "message": "The address leads to another Lekto instance than the one set up. Reconfigure the entry with the right address."
@@ -243,7 +250,7 @@
     },
     "lekto_older": {
       "title": "Lekto ({name}): update Lekto",
-      "description": "Lekto {lekto_version} is older than this integration supports: it needs Lekto {minimum} or newer. Some numbers, events or actions may fail; the entry may not set up at all. Update Lekto where it runs; the repair goes once it is new enough."
+      "description": "Lekto {lekto_version} is older than this integration supports: it needs Lekto {minimum} or newer. Some numbers, events or actions may fail; the entry may not set up at all. Update Lekto where it runs. The repair goes once the entry sets up again with a Lekto new enough: by itself when the token has system:read, else reload the entry after the update."
     }
   },
   "options": {
@@ -319,11 +326,11 @@
         },
         "tag": {
           "name": "Tag",
-          "description": "Only documents with any of these tags, by name. Needs master_data:read."
+          "description": "Only documents with all of these tags, by name. Needs master_data:read."
         },
         "space": {
           "name": "Space",
-          "description": "Only documents in these spaces, by name. Needs spaces:read with admin:documents_all."
+          "description": "Only documents in these spaces, by name, a personal space by its user's name. Needs spaces:read with admin:documents_all."
         },
         "date_from": {
           "name": "From",
@@ -375,11 +382,11 @@
         },
         "tag": {
           "name": "Tag",
-          "description": "Only documents with any of these tags, by name. Needs master_data:read."
+          "description": "Only documents with all of these tags, by name. Needs master_data:read."
         },
         "space": {
           "name": "Space",
-          "description": "Only documents in these spaces, by name. Needs spaces:read with admin:documents_all."
+          "description": "Only documents in these spaces, by name, a personal space by its user's name. Needs spaces:read with admin:documents_all."
         },
         "date_from": {
           "name": "From",
@@ -395,7 +402,7 @@
         },
         "fields": {
           "name": "Fields",
-          "description": "What each document carries beside its id, title, date and link. Contact, type and tags need master_data:read, space needs spaces:read; without the right the field is empty."
+          "description": "What each document carries beside its id, title, date and link. Contact, type and tags need master_data:read, space needs spaces:read with admin:documents_all; without the right the field is empty."
         }
       }
     },
@@ -417,7 +424,7 @@
         },
         "space": {
           "name": "Space",
-          "description": "The name of the space the document goes to; the token user's personal space if empty."
+          "description": "The name of the space the document goes to, a personal space by its user's name; the token user's personal space if empty. Needs spaces:read with admin:documents_all."
         }
       }
     }

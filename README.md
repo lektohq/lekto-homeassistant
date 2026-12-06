@@ -26,7 +26,8 @@ talks to Lekto's REST API in the local network through
 - **Document event** when a document comes in, is filed or needs a look, for automations
 - **Actions**: upload a file, fetch the mailboxes now, count and list documents
 - **Update entity** that shows when a new release of Lekto is out
-- **Repairs** when the token loses a right or Lekto is too old for the integration
+- **Repairs** when the token loses a right that opens entities (`system:read`, the document
+  event's rights) or Lekto is too old for the integration
 
 ## Requirements
 
@@ -92,7 +93,10 @@ title, date, contact, document type, tags, space.
 ## Entities
 
 The integration adds one device, **Lekto**. The sensors count the documents of every user of the
-household.
+household. Home Assistant builds an entity id from the entity's name in the language it has when
+the entity is first added, for most of them when you set the integration up (an entity that comes
+later gets the id of that day's language), so the ids below are the English ones; the
+[German ones](docs/sensors.md#entity-ids) differ.
 
 ### Sensors
 
@@ -137,7 +141,8 @@ household.
 
 ## Example
 
-A notification when a document needs action:
+A notification when a document needs action (the entity ids are the English ones; see
+[Entity ids](docs/sensors.md#entity-ids) for yours):
 
 ```yaml
 automation:

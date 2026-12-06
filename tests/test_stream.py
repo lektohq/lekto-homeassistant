@@ -1,6 +1,11 @@
 """The event stream: events pass on, the numbers follow, the stream comes back."""
 
+import asyncio
 import logging
+import time
+from contextlib import suppress
+from itertools import pairwise
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from unittest.mock import AsyncMock, patch
 
@@ -17,25 +22,28 @@ from pylekto import (
     LektoRateLimitError,
     LektoTimeoutError,
 )
-from pylekto.models import Problem
+from pylekto.models import EventMessage, Problem
+from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.lekto.const import DOMAIN, RETRY_AFTER_MAX
-from custom_components.lekto.coordinator import LektoCoordinator
+from custom_components.lekto.coordinator import UPDATE_INTERVAL, LektoCoordinator
+from custom_components.lekto.names import MAX_AGE
 from custom_components.lekto.stream import RETRY_FIRST, RETRY_LAST, connection_signal, signal
 
 from . import setup_integration
 from .const import event, me, streams
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
+    from collections.abc import AsyncIterator, Callable
     from unittest.mock import MagicMock
 
     from freezegun.api import FrozenDateTimeFactory
     from homeassistant.core import HomeAssistant
-    from pylekto.models import EventMessage
     from pytest_homeassistant.common import MockConfigEntry
 
 pytestmark = pytest.mark.stream
+
+ROOT = Path(__file__).parent.parent
 
 
 def _logged(caplog: pytest.LogCaptureFixture) -> list[str]:
@@ -59,19 +67,34 @@ async def _set_up(hass: HomeAssistant, config_entry: MockConfigEntry) -> list[Ev
     return received
 
 
-async def test_events(hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry) -> None:
+@pytest.mark.parametrize(
+    ("message", "fetches"),
+    [
+        (event("document.received"), 1),
+        (event("document.filed"), 1),
+        (event("document.review_required", lane="yellow"), 1),
+        (event("document.lane_changed", lane="red"), 1),
+        (event("document.confirmed"), 1),
+        (event("document.moved"), 1),
+        (event("document.deleted"), 1),
+        (event("document.node_started", node="ocr", run=1), 0),
+    ],
+    ids=lambda value: value.type if isinstance(value, EventMessage) else None,
+)
+async def test_events(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    config_entry: MockConfigEntry,
+    message: EventMessage,
+    fetches: int,
+) -> None:
     """Every event passes on; one that changes the numbers fetches them again."""
-    lekto.events.listen.side_effect = streams(
-        [event("document.node_started", node="ocr", run=1), event("document.received")]
-    )
+    lekto.events.listen.side_effect = streams([message])
 
     received = await _set_up(hass, config_entry)
 
-    assert [message.type for message in received] == [
-        "document.node_started",
-        "document.received",
-    ]
-    assert lekto.inbox.summary.await_count == 2
+    assert received == [message]
+    assert lekto.inbox.summary.await_count == 1 + fetches
     assert await hass.config_entries.async_unload(config_entry.entry_id)
 
 
@@ -96,6 +119,32 @@ async def test_reconnect(
     assert refresh.await_count == 2
     assert _logged(caplog) == ["Lost the event stream: refused", "The event stream is back"]
     assert received == []
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def test_second_loss_logged(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A stream lost again after it came back is logged again, and so is its return."""
+    lekto.events.listen.side_effect = streams(
+        LektoConnectionError("refused"), [LektoConnectionError("broken off")], []
+    )
+
+    with (
+        caplog.at_level(logging.INFO, "custom_components.lekto.stream"),
+        patch("custom_components.lekto.stream.sleep", AsyncMock()),
+    ):
+        await _set_up(hass, config_entry)
+
+    assert _logged(caplog) == [
+        "Lost the event stream: refused",
+        "The event stream is back",
+        "Lost the event stream: broken off",
+        "The event stream is back",
+    ]
     assert await hass.config_entries.async_unload(config_entry.entry_id)
 
 
@@ -206,6 +255,40 @@ async def test_cancelled_is_no_loss(
     assert _logged(caplog) == []
 
 
+async def test_stream_ends_with_its_entry(
+    hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry
+) -> None:
+    """One stream is open after setup and after a reload, none after unloading.
+
+    A stream left open by a reload would pass every event on once more, and Lekto refuses a
+    user's streams beyond its limit.
+    """
+    open_streams: list[int] = []
+
+    async def stream(
+        *, on_connected: Callable[[], None], **_filters: object
+    ) -> AsyncIterator[EventMessage]:
+        open_streams.append(1)
+        try:
+            on_connected()
+            await asyncio.Event().wait()
+            yield event("document.received")
+        finally:
+            open_streams.pop()
+
+    lekto.events.listen.side_effect = stream
+    await setup_integration(hass, config_entry)
+    assert len(open_streams) == 1
+
+    assert await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert len(open_streams) == 1
+
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert open_streams == []
+
+
 async def test_unexpected_error(
     hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry
 ) -> None:
@@ -276,3 +359,167 @@ async def test_rate_limited(
 
     assert [call.args[0] for call in sleep.await_args_list] == [waited]
     assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def _flows_after_numbers(hass: HomeAssistant, entry: MockConfigEntry, within: float) -> bool:
+    """Fetch the numbers and say whether the stream flows again ``within`` seconds."""
+    flows = asyncio.Event()
+
+    @callback
+    def note() -> None:
+        flows.set()
+
+    async_dispatcher_connect(hass, connection_signal(entry), note)
+    await entry.runtime_data.async_refresh()
+    # The stream is a background task, which Home Assistant's waiting leaves out.
+    with suppress(TimeoutError):
+        async with asyncio.timeout(within):
+            await flows.wait()
+    return flows.is_set()
+
+
+async def test_numbers_end_the_wait(
+    hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry
+) -> None:
+    """Numbers back after a failed fetch show Lekto answers: the stream tries at once."""
+    lekto.events.listen.side_effect = streams(LektoConnectionError("refused"), [])
+
+    with (
+        patch("custom_components.lekto.stream.sleep", lambda _: asyncio.Event().wait()),
+        patch.object(LektoCoordinator, "async_request_refresh", AsyncMock()) as refresh,
+    ):
+        await _set_up(hass, config_entry)
+        assert not config_entry.runtime_data.stream.connected
+        lekto.inbox.summary.side_effect = LektoConnectionError("refused")
+        await config_entry.runtime_data.async_refresh()
+        lekto.inbox.summary.side_effect = None
+
+        assert await _flows_after_numbers(hass, config_entry, within=1)
+
+    assert lekto.events.listen.call_count == 2
+    # The numbers that woke the stream are not fetched a second time before the try.
+    refresh.assert_not_awaited()
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def test_stream_held_by_a_proxy(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Numbers that keep coming do not hasten a stream that a proxy holds back."""
+    tries: list[float] = []
+
+    class Held:
+        def __aiter__(self) -> Held:
+            return self
+
+        async def __anext__(self) -> EventMessage:
+            tries.append(time.monotonic())
+            await asyncio.sleep(30)
+            msg = "read timed out"
+            raise LektoTimeoutError(msg)
+
+    lekto.events.listen.side_effect = lambda **_filters: Held()
+    await setup_integration(hass, config_entry)
+    for _ in range(30 * 12):
+        freezer.tick(5)
+        async_fire_time_changed(hass)
+        for _ in range(20):
+            await asyncio.sleep(0)
+        await hass.async_block_till_done()
+
+    gaps = [round(later - earlier) for earlier, later in pairwise(tries)]
+    assert gaps == [35, 40, 50, 70, 110, 190, 330, 330, 330]
+    # The sensors' own fetches are one a minute; each try adds at most one.
+    assert lekto.inbox.summary.await_count <= 31 + len(tries)
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    ("loss", "numbers"),
+    [
+        (LektoConnectionError("refused"), (LektoConnectionError("refused"),)),
+        (LektoConnectionError("refused"), (None,)),
+        (
+            LektoRateLimitError(Problem(title="Too Many Requests", status=429), 42.0),
+            (LektoConnectionError("refused"), None),
+        ),
+    ],
+    ids=["numbers fail", "numbers never failed", "Lekto asked to wait"],
+)
+async def test_wait_not_ended(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    config_entry: MockConfigEntry,
+    loss: LektoError,
+    numbers: tuple[LektoError | None, ...],
+) -> None:
+    """Numbers that fail or never failed end no wait, nor do they end one Lekto asked for."""
+    lekto.events.listen.side_effect = streams(loss, [])
+
+    with patch("custom_components.lekto.stream.sleep", lambda _: asyncio.Event().wait()):
+        await _set_up(hass, config_entry)
+        # Numbers that fail and come back would wake a wait that Lekto did not ask for.
+        for before in numbers[:-1]:
+            lekto.inbox.summary.side_effect = before
+            await config_entry.runtime_data.async_refresh()
+        lekto.inbox.summary.side_effect = numbers[-1]
+
+        assert not await _flows_after_numbers(hass, config_entry, within=0.1)
+
+    assert lekto.events.listen.call_count == 1
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def test_numbers_fetched_after_a_wait_lekto_asked_for(
+    hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry
+) -> None:
+    """After the wait of a 429 the numbers are fetched before the next try, as after any wait."""
+    order: list[str] = []
+    listen = streams(LektoRateLimitError(Problem(title="Too Many Requests", status=429), 42.0), [])
+
+    def listening(**kwargs: object) -> object:
+        order.append("listen")
+        return listen(**kwargs)
+
+    async def wait(_: float) -> None:
+        order.append("wait")
+
+    async def fetch(_: object) -> None:
+        order.append("fetch")
+
+    lekto.events.listen.side_effect = listening
+
+    with (
+        patch("custom_components.lekto.stream.sleep", wait),
+        patch.object(LektoCoordinator, "async_request_refresh", fetch),
+    ):
+        await _set_up(hass, config_entry)
+
+    assert order == ["listen", "wait", "fetch", "listen"]
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    ("path", "phrase", "constant", "seconds"),
+    [
+        ("README.md", "updated every 60 seconds", UPDATE_INTERVAL.total_seconds(), 60),
+        ("docs/sensors.md", "fetched every 60 seconds", UPDATE_INTERVAL.total_seconds(), 60),
+        ("docs/sensors.md", "Lekto found, every 60 seconds", UPDATE_INTERVAL.total_seconds(), 60),
+        ("docs/limitations.md", "Numbers every 60 seconds", UPDATE_INTERVAL.total_seconds(), 60),
+        ("docs/troubleshooting.md", "up to a minute after", UPDATE_INTERVAL.total_seconds(), 60),
+        ("docs/events.md", "fetches at most hourly", MAX_AGE, 3600),
+        ("docs/troubleshooting.md", "five seconds after a stream", RETRY_FIRST, 5),
+        ("docs/troubleshooting.md", "up to five minutes", RETRY_LAST, 300),
+        ("docs/sensors.md", "up to five minutes", RETRY_LAST, 300),
+        ("docs/troubleshooting.md", "a day at most", RETRY_AFTER_MAX, 86400),
+    ],
+)
+def test_documented_times(path: str, phrase: str, constant: float, seconds: float) -> None:
+    """Each time the documentation names is the one the code waits."""
+    text = " ".join((ROOT / path).read_text(encoding="utf-8").split())
+
+    assert phrase in text
+    assert constant == seconds

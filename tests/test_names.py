@@ -50,6 +50,27 @@ async def test_ids_any_case(lekto: MagicMock) -> None:
     lekto.spaces.list.assert_awaited_once_with(all_users=True)
 
 
+async def test_personal_spaces_by_their_users(lekto: MagicMock) -> None:
+    """A personal space is called by its user, as Lekto shows it: display name, else username."""
+    names = LektoNames(lekto, ALL)
+
+    assert [await names.name(Kind.SPACE, space.id) for space in SPACES] == [
+        "Household",
+        "Jane Doe",
+        "john",
+    ]
+    assert await names.ids(Kind.SPACE, "jane doe") == [SPACES[1].id]
+    assert await names.ids(Kind.SPACE, "Personal") == []
+
+
+async def test_personal_space_without_its_user(lekto: MagicMock) -> None:
+    """A personal space whose user Lekto does not name keeps its own name, as Lekto shows it."""
+    lekto.spaces.list.return_value = [SPACES[1].model_copy(update={"members": []})]
+    names = LektoNames(lekto, ALL)
+
+    assert await names.name(Kind.SPACE, SPACES[1].id) == "Personal"
+
+
 async def test_name(lekto: MagicMock) -> None:
     """An id gives its name; an id Lekto does not know gives none."""
     names = LektoNames(lekto, ALL)
@@ -101,7 +122,7 @@ async def test_load_only_allowed(lekto: MagicMock) -> None:
     assert not names.may(Kind.SPACE)
     lekto.contacts.list.assert_awaited_once()
     lekto.document_types.list.assert_awaited_once()
-    lekto.tags.list.assert_awaited_once()
+    lekto.tags.list.assert_awaited_once_with(scope="document")
     lekto.spaces.list.assert_not_awaited()
 
 
@@ -150,13 +171,16 @@ async def test_failure_asked_again_after_a_minute(lekto: MagicMock, clock: Clock
 
 
 async def test_failure_keeps_names_from_before(lekto: MagicMock, clock: Clock) -> None:
-    """Names fetched once go on answering while Lekto refuses to give them again."""
+    """Names fetched once go on answering while Lekto refuses to give them again, at once."""
     names = LektoNames(lekto, ALL)
     assert await names.ids(Kind.TAG, "Car")
     clock.now += MAX_AGE + 1
     lekto.tags.list.side_effect = LektoConnectionError("refused")
-    with pytest.raises(LektoConnectionError):
-        await names.ids(Kind.TAG, "Car")
 
     assert await names.ids(Kind.TAG, "Car") == [TAGS[0].id]
+    assert await names.name(Kind.TAG, TAGS[0].id) == "Car"
     assert lekto.tags.list.await_count == 2
+
+    clock.now += MIN_AGE + 1
+    assert await names.ids(Kind.TAG, "Car") == [TAGS[0].id]
+    assert lekto.tags.list.await_count == 3

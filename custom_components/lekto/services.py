@@ -1,11 +1,12 @@
 """The actions of the Lekto integration: upload, fetch the mailboxes, count and list documents."""
 
+from http import HTTPStatus
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import probatio
 from homeassistant.components.media_source import MediaSourceError, async_resolve_media
-from homeassistant.const import CONF_NAME, CONF_URL
+from homeassistant.const import ATTR_CONFIG_ENTRY_ID, CONF_NAME, CONF_URL
 from homeassistant.core import (
     HomeAssistant,
     ServiceCall,
@@ -18,7 +19,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import service
 from homeassistant.helpers.os_error import os_read_error
 from homeassistant.helpers.selector import MediaSelector
-from pylekto import LektoConflictError, LektoError, LektoValidationError
+from pylekto import LektoApiError, LektoConflictError, LektoError
 
 from .capabilities import RIGHTS, Capability, rights_text
 from .const import DOMAIN, LANES
@@ -35,7 +36,6 @@ if TYPE_CHECKING:
 
     from .coordinator import LektoConfigEntry, LektoCoordinator
 
-CONF_CONFIG_ENTRY_ID = "config_entry_id"
 CONF_FILE = "file"
 CONF_SPACE = "space"
 CONF_MAILBOX = "mailbox"
@@ -58,17 +58,25 @@ MAX_LIMIT = 50
 
 # Only what Lekto processes is offered, so the picker shows no file Lekto would refuse.
 ACCEPT = ["application/pdf", "image/jpeg", "image/png", "image/tiff", "message/rfc822"]
+# A file Lekto refuses for its content, type or size is the caller's to change, not a failure.
+FILE_REFUSED = frozenset(
+    {
+        HTTPStatus.UNPROCESSABLE_CONTENT,
+        HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
+        HTTPStatus.CONTENT_TOO_LARGE,
+    }
+)
 
 UPLOAD_SCHEMA = probatio.Schema(
     {
-        probatio.Required(CONF_CONFIG_ENTRY_ID): str,
+        probatio.Required(ATTR_CONFIG_ENTRY_ID): str,
         probatio.Required(CONF_FILE): MediaSelector({"accept": ACCEPT}),
         probatio.Optional(CONF_NAME): str,
         probatio.Optional(CONF_SPACE): str,
     }
 )
 FILTERS = {
-    probatio.Required(CONF_CONFIG_ENTRY_ID): str,
+    probatio.Required(ATTR_CONFIG_ENTRY_ID): str,
     probatio.Optional(CONF_INBOX): cv.boolean,
     probatio.Optional(CONF_LANE): probatio.All(cv.ensure_list, [probatio.In(LANE_FILTERS)]),
     probatio.Optional(CONF_CONTACT): probatio.All(cv.ensure_list, [cv.string]),
@@ -90,7 +98,7 @@ LIST_SCHEMA = probatio.Schema(
 )
 FETCH_MAIL_SCHEMA = probatio.Schema(
     {
-        probatio.Required(CONF_CONFIG_ENTRY_ID): str,
+        probatio.Required(ATTR_CONFIG_ENTRY_ID): str,
         probatio.Optional(CONF_MAILBOX): str,
     }
 )
@@ -124,7 +132,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
 def _coordinator(call: ServiceCall, capability: Capability | None) -> LektoCoordinator:
     """Every action runs on one entry, and only if its token has the rights."""
     entry: LektoConfigEntry = service.async_get_config_entry(
-        call.hass, DOMAIN, call.data[CONF_CONFIG_ENTRY_ID]
+        call.hass, DOMAIN, call.data[ATTR_CONFIG_ENTRY_ID]
     )
     coordinator = entry.runtime_data
     if capability is not None and capability not in coordinator.capabilities:
@@ -155,6 +163,12 @@ async def _upload(call: ServiceCall) -> ServiceResponse:
             translation_domain=DOMAIN,
             translation_key="not_a_local_file",
         ) from err
+    # Home Assistant's local media asserts that a file's name tells its type.
+    except AssertionError as err:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="file_without_type",
+        ) from err
     if media.path is None:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="not_a_local_file")
     space_id = None
@@ -178,7 +192,9 @@ async def _upload(call: ServiceCall) -> ServiceResponse:
             translation_key="already_in_lekto" if existing else "already_in_lekto_unreadable",
             translation_placeholders={"document_id": str(existing)} if existing else None,
         ) from err
-    except LektoValidationError as err:
+    except LektoApiError as err:
+        if err.status not in FILE_REFUSED:
+            raise _failed(err) from err
         raise ServiceValidationError(
             translation_domain=DOMAIN,
             translation_key="file_refused",
@@ -246,7 +262,7 @@ async def _filters(coordinator: LektoCoordinator, data: Mapping[str, Any]) -> Li
 
 
 async def _all_ids(coordinator: LektoCoordinator, kind: Kind, names: list[str]) -> list[UUID]:
-    """Several names of one kind take a document that has any of them."""
+    """Lekto takes any of several ids of one kind, but only a document with all of several tags."""
     return [item_id for name in names for item_id in await _ids(coordinator, kind, name)]
 
 
@@ -323,7 +339,7 @@ async def _fetch_mail(call: ServiceCall) -> ServiceResponse:
         except LektoError as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
-                translation_key="fetch_failed",
+                translation_key=too_old_or(err, "fetch_failed"),
                 translation_placeholders={"mailbox": mailbox.name, "error": str(err)},
             ) from err
     return {"mailboxes": [mailbox.name for mailbox in chosen]}

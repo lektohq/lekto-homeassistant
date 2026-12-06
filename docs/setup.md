@@ -37,7 +37,7 @@ Go to **Settings → Devices & services**, select **Add integration** and choose
 
 | Parameter | Meaning |
 | --- | --- |
-| **URL** | The address of Lekto's web interface, such as `https://lekto.example.com` |
+| **URL** | The address of Lekto's web interface, such as `https://lekto.example.com`; one copied from the address bar may stay as it is, the part from `/ui` on is left out |
 | **API token** | The token from above (`lekto_…`) |
 | **Verify SSL certificate** | On by default; turn it off only for a self-signed certificate |
 
@@ -62,14 +62,18 @@ settings stay.
 
 ## A right gone
 
-When the token loses an optional right, the integration sets itself up again without what that
-right opened, and reports it under **Settings → System → Repairs**, for example "Lekto
-(lekto.example.com): diagnostic entities off", with the entry's name in brackets. The repair
-offers two ways out:
+When the token loses a right that opens entities (`system:read` for the diagnostic entities, the
+rights of the document event), the integration sets itself up again without them, and reports it
+under **Settings → System → Repairs**, for example "Lekto (lekto.example.com): diagnostic
+entities off", with the entry's name in brackets. The repair offers two ways out:
 
 - **Enter a new token** that has the right again; the entities come back.
 - **Remove the entities** that the right opened. The repair does not come back; a later token
   with the right brings them back.
+
+The other optional rights open no entities, so losing one raises no repair and sets nothing up
+again: the action that needs the right fails with a message that names it. After you change the
+token's rights in Lekto, reload the entry, as described above.
 
 ## An older Lekto
 
@@ -80,12 +84,15 @@ Repairs**, naming the entry, the Lekto it reached and the one it needs. Update L
 The integration goes on as far as it can read Lekto's answers. An older Lekto may lack what the
 integration reads, such as a newer field of the inbox's numbers: then the entry does not set up,
 shows why under **Settings → Devices & services**, and tries again by itself until Lekto is
-updated. An action that needs a newer Lekto fails with "Lekto is too old for this", naming the
-Lekto it needs.
+updated. A Lekto so old that the integration cannot read who the token is fails with "The server
+does not answer as Lekto does" and is not tried again: after the update, reload the entry there.
+An action that needs a newer Lekto fails with "Lekto is too old for this", naming the Lekto it
+needs.
 
 The repair cannot be fixed from Home Assistant; it goes once Lekto is new enough and the entry
 sets up again. After an update of Lekto the entry sets itself up again when the token has
-`system:read` or when it had not set up, else reload it under **Settings → Devices & services**.
+`system:read` or while it tries again by itself; else reload it under **Settings → Devices &
+services**.
 
 A Lekto newer than the integration knows raises no repair: the integration works as far as it
 knows Lekto, and a newer release of it may use more.

@@ -43,7 +43,8 @@ CI also runs hassfest, Home Assistant's own check of the integration, from its i
 ## Rules for the code
 
 - The integration talks to Lekto only through pylekto; no HTTP of its own. `manifest.json` pins
-  pylekto exactly (`pylekto==0.16.0`), as Home Assistant requires; Renovate raises it.
+  pylekto exactly (`pylekto==<version>`), as Home Assistant requires, and the dev group of
+  `pyproject.toml` the same, so the tests run what users get; Renovate raises it.
 - The integration runs with every Lekto from `MINIMUM_LEKTO` on (`const.py`: the release of the
   oldest API the pinned pylekto speaks, `pylekto.APIS`;
   `.knowledge/decisions/2026-12-03-client-compatibility.md`). A repair comes only for an older
@@ -52,28 +53,39 @@ CI also runs hassfest, Home Assistant's own check of the integration, from its i
   yet (`LektoUnsupportedError`) fails as `lekto_too_old`. The documentation names the minimum as
   "Lekto X or newer"; a test keeps it equal to `MINIMUM_LEKTO`.
 - Home Assistant comes with `pytest-homeassistant`, one package per Home Assistant release, which
-  pins `homeassistant` exactly; Renovate raises it together with the image of hassfest.
+  pins `homeassistant` exactly. The dev group pins `pytest-homeassistant` exactly too, and a test
+  holds the tag of the image of hassfest equal to `homeassistant` in `uv.lock`, so the upkeep of
+  the lock cannot raise Home Assistant alone; Renovate raises pin, lock and image together.
+- The minimum Home Assistant is raised by hand only; `hacs.json` is its one source. A test ties
+  the README, the pages of `docs/`, `.github/release-drafter.yml`, `CLAUDE.md` and this file to
+  it and keeps the pin in `pyproject.toml` from falling below it. CI tests twice: against
+  `uv.lock` (the newest release) and, in `tests-minimum`, against the minimum of `hacs.json`.
 - The integration aims at the highest tier of Home Assistant's quality scale (Platinum);
   `quality_scale.yaml` holds the state of every rule. Nobody else checks the tier: a rule is
   `done` only with the code, the tests and the documentation it asks for. mypy runs with what
-  Home Assistant adds to strict for its own integrations (`pyproject.toml`).
+  Home Assistant adds to strict for its own integrations (`pyproject.toml`), but for its two
+  plugins: the integration builds no pydantic models, and `enum_identity_compare` only the
+  repository of the core has.
 - The config entry is `LektoConfigEntry` everywhere; only `coordinator.py` names Home Assistant's
   `ConfigEntry`. A new entry is titled by the host of its address; the device is always "Lekto",
   so entity ids do not depend on the title.
 - The document event follows the event stream, not the numbers: unavailable from a loss until
   pylekto's `on_connected` (the stream's first line), which also logs the return; an event taken
   before a loss still shows first. The wait before the next try starts short again only after a
-  stream that flowed for more than five seconds; Lekto's `Retry-After` counts for a day at most
-  (`RETRY_AFTER_MAX`), for the stream and the numbers alike. The documented triggers skip changes
-  from `unavailable` alone: Home Assistant restores no time of the last event from an entity that
-  was unavailable, so the next event comes from `unknown`. Entities of the numbers build on
+  stream that flowed for more than five seconds, and ends when the numbers come back after a
+  failure meanwhile (`LektoStream.wake`, which skips the fetch before that try), unless Lekto
+  asked for it; Lekto's `Retry-After` counts for a day at most (`RETRY_AFTER_MAX`), for
+  connecting, the stream and the numbers alike. The documented triggers skip changes from
+  `unavailable` alone: Home Assistant restores no time of the last event from an entity that was
+  unavailable, so the next event comes from `unknown`. Entities of the numbers build on
   `LektoCoordinatorEntity`; what `system:read` opens is read through `LektoData.system`.
 - What stands in two places is held equal by a test: `services.yaml` and the selectors' texts
   with the schemas and constants of `services.py`, `ENTITY_KEYS` with the sensors.
 - Ruff (`select = ["ALL"]`) and mypy (`strict`) report nothing on new or changed code.
 - No suppressions (`# noqa`, `# type: ignore` and the like): fix the cause. Only `# noqa: F401` on
   a re-export in an `__init__.py` is allowed without asking.
-- Dependencies in `pyproject.toml` state lower bounds only; `uv.lock` pins the development
+- Dependencies in `pyproject.toml` state lower bounds only, except pylekto (pinned as in
+  `manifest.json`) and `pytest-homeassistant` (pinned exactly); `uv.lock` pins the development
   environment.
 - No `from __future__ import annotations`, as in Home Assistant's core.
 - Keep try clauses minimal: wrap only the statement that can raise, catch only the expected

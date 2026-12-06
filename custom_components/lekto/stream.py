@@ -1,7 +1,8 @@
 """The event stream of the Lekto integration: what happens to documents, as it happens."""
 
 import logging
-from asyncio import sleep
+from asyncio import Timeout, sleep, timeout
+from contextlib import suppress
 from time import monotonic
 from typing import TYPE_CHECKING, Final
 
@@ -59,6 +60,7 @@ class LektoStream:
         self._retry = RETRY_FIRST
         self._lost = False
         self._since = 0.0
+        self._waiting: Timeout | None = None
         self.connected = False
 
     async def listen(self) -> None:
@@ -77,6 +79,7 @@ class LektoStream:
     async def _listen(self) -> None:
         coordinator = self._coordinator
         while True:
+            asked = False
             try:
                 async for event in coordinator.client.events.listen(on_connected=self._flows):
                     self._handle(event)
@@ -90,13 +93,40 @@ class LektoStream:
             except LektoRateLimitError as err:
                 self._lose(err)
                 self._retry = max(self._retry, min(err.retry_after or 0, RETRY_AFTER_MAX))
+                asked = True
             except LektoError as err:
                 self._lose(err)
             else:
                 self._lose("Lekto ended it")
-            await sleep(self._retry)
+            woken = await self._pause(asked=asked)
             self._retry = min(self._retry * 2, RETRY_LAST)
-            await coordinator.async_request_refresh()
+            # The numbers that woke it came a moment ago.
+            if not woken:
+                await coordinator.async_request_refresh()
+
+    async def _pause(self, *, asked: bool) -> bool:
+        """Wait before the next try and say whether ``wake`` cut it short.
+
+        A wait Lekto asked for is not cut short.
+        """
+        if asked:
+            await sleep(self._retry)
+            return False
+        # A timeout that never comes by itself: wake() reschedules it to end the wait now.
+        try:
+            with suppress(TimeoutError):
+                async with timeout(None) as waiting:
+                    self._waiting = waiting
+                    await sleep(self._retry)
+            return waiting.expired()
+        finally:
+            self._waiting = None
+
+    @callback
+    def wake(self) -> None:
+        """End the wait before the next try: the numbers came back, so Lekto answers again."""
+        if self._waiting is not None and not self._waiting.expired():
+            self._waiting.reschedule(0)
 
     @callback
     def _flows(self) -> None:

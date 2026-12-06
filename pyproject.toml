@@ -20,10 +20,12 @@ dev = [
     "covdefaults>=2.3.0",
     "mypy>=2.4.1",
     "prek>=0.5.9",
-    "pylekto>=0.16.0",
+    # Exactly the pylekto manifest.json ships, so the tests run what users get.
+    "pylekto==0.17.1",
     "pytest-cov>=7.1.0",
-    # Home Assistant with the fixtures of its own tests, pinned to one release of it.
-    "pytest-homeassistant>=2026.11.0",
+    # Exactly the Home Assistant the tests run against, which the image of hassfest in ci.yml checks
+    # too; Renovate raises both together. The minimum lives in hacs.json.
+    "pytest-homeassistant==2026.11.0",
     "ruff>=0.17.3",
     "typos>=1.51.1",
     "yamllint>=1.38.0",
@@ -67,7 +69,13 @@ files = ["custom_components", "tests"]
 # custom_components is a namespace package, as Home Assistant loads it.
 explicit_package_bases = true
 # What Home Assistant checks its strictly typed integrations with beyond strict
-# (script/hassfest/mypy_config.py of its core).
+# (script/hassfest/mypy_config.py of its core), but for its two plugins: pydantic.mypy (the
+# integration builds no pydantic models, and it reports 90 errors where the tests construct
+# pylekto's models without their required fields) and enum_identity_compare, which only the
+# repository of the core has.
+local_partial_types = true
+strict_bytes = true
+warn_incomplete_stub = true
 warn_unreachable = true
 enable_error_code = [
     "deprecated",
@@ -104,6 +112,9 @@ show_missing = true
 hass = "hass"
 # A label of Lekto's German interface, which the documentation quotes.
 Alle = "Alle"
+# Words of the German entity ids, which the documentation lists.
+offen = "offen"
+dokument = "dokument"
 
 [tool.typos.files]
 # The German translation is no English to check.

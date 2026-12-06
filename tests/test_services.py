@@ -1,8 +1,10 @@
 """The actions: upload a file, fetch the mailboxes, count and list documents."""
 
 import json
+import re
 from datetime import date
 from pathlib import Path
+from time import monotonic
 from typing import TYPE_CHECKING, Any
 from unittest.mock import MagicMock, patch
 from uuid import UUID
@@ -10,18 +12,25 @@ from uuid import UUID
 import probatio
 import pytest
 from homeassistant.components.media_source import Unresolvable
+from homeassistant.const import ATTR_CONFIG_ENTRY_ID
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.selector import MediaSelector
 from homeassistant.setup import async_setup_component
 from homeassistant.util.yaml import load_yaml_dict
 from pylekto import (
+    LektoApiError,
     LektoConflictError,
     LektoConnectionError,
+    LektoServerError,
     LektoUnsupportedError,
     LektoValidationError,
 )
-from pylekto.models import Problem
+from pylekto.models import Problem, TagOut
 
+from custom_components.lekto.capabilities import RIGHTS, Capability
 from custom_components.lekto.const import DOMAIN, EVENT_FIELDS
+from custom_components.lekto.names import MIN_AGE, Kind
 from custom_components.lekto.services import (
     ACCEPT,
     COUNT_SCHEMA,
@@ -62,18 +71,32 @@ SCHEMAS = {
     "count": COUNT_SCHEMA,
     "list_documents": LIST_SCHEMA,
 }
+ACTIONS_DOC = Path(__file__).parent.parent / "docs" / "actions.md"
+# Lekto's description of GET /documents and /documents/count, which pylekto does not bring: a
+# repeated filter takes "any contact, type, space, group, topic or lane, all tags".
+ALL_TAGS = {
+    "en": "Only documents with all of these tags",
+    "de": "Nur Dokumente mit allen diesen Tags",
+}
+# Every text that names rights, and the capabilities whose rights it names.
+RIGHTS_IN_TEXTS = {
+    "issues.lekto_older.description": {Capability.DIAGNOSTICS},
+    "options.abort.no_events": {Capability.EVENTS},
+    "options.step.init.data_description.event_fields": {Capability.NAMES, Capability.SPACES},
+    **{
+        f"services.{action}.fields.{field}.description": {Capability.NAMES}
+        for action in ("count", "list_documents")
+        for field in ("contact", "document_type", "tag")
+    },
+    **{
+        f"services.{action}.fields.space.description": {Capability.SPACES}
+        for action in ("count", "list_documents", "upload")
+    },
+    "services.list_documents.fields.fields.description": {Capability.NAMES, Capability.SPACES},
+}
+RIGHT = re.compile(r"\b[a-z_]+:[a-z_]+\b")
 MEDIA_ID = "media-source://media_source/local/bill.pdf"
 FILE = {"media_content_id": MEDIA_ID, "media_content_type": "application/pdf"}
-
-
-@pytest.fixture
-async def loaded(
-    hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry
-) -> MockConfigEntry:
-    """Return the entry, set up with every right."""
-    assert await setup_integration(hass, config_entry)
-    assert config_entry.runtime_data.client is lekto
-    return config_entry
 
 
 @pytest.fixture
@@ -86,6 +109,13 @@ def media(tmp_path: Path) -> Iterator[Path]:
         return_value=MagicMock(path=path),
     ):
         yield path
+
+
+def _never_named(entry: MockConfigEntry) -> None:
+    """Stand for names Lekto has not given yet: it keeps those it gave once."""
+    names = entry.runtime_data.names
+    names._names.clear()
+    names._fetched.clear()
 
 
 async def _call(hass: HomeAssistant, entry: MockConfigEntry, action: str, **data: Any) -> Any:
@@ -168,31 +198,59 @@ async def test_upload_already_in_lekto(
 
 
 @pytest.mark.usefixtures("media")
+@pytest.mark.parametrize(
+    "error",
+    [
+        LektoConnectionError("refused"),
+        LektoServerError(Problem(title="Internal Server Error", status=500)),
+    ],
+    ids=["unreachable", "failing"],
+)
 async def test_upload_failed(
-    hass: HomeAssistant, lekto: MagicMock, loaded: MockConfigEntry
+    hass: HomeAssistant, lekto: MagicMock, loaded: MockConfigEntry, error: Exception
 ) -> None:
-    """Lekto not answering fails the action."""
-    lekto.documents.upload.side_effect = LektoConnectionError("refused")
+    """Lekto not answering, or failing itself, fails the action."""
+    lekto.documents.upload.side_effect = error
 
     with pytest.raises(HomeAssistantError) as raised:
         await _call(hass, loaded, "upload", file=FILE)
 
+    assert type(raised.value) is HomeAssistantError
     assert raised.value.translation_key == "action_failed"
 
 
 @pytest.mark.usefixtures("media")
-async def test_upload_lekto_too_old(
-    hass: HomeAssistant, lekto: MagicMock, loaded: MockConfigEntry
+@pytest.mark.parametrize(
+    "case",
+    [
+        ("documents.upload", "upload", {"file": FILE}),
+        ("spaces.list", "upload", {"file": FILE, "space": "Household"}),
+        ("documents.count", "count", {}),
+        ("contacts.list", "count", {"contact": ["Example Energy"]}),
+        ("documents.page", "list_documents", {}),
+        ("mailboxes.list", "fetch_mail", {}),
+        ("mailboxes.fetch", "fetch_mail", {}),
+    ],
+)
+async def test_lekto_too_old(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    loaded: MockConfigEntry,
+    case: tuple[str, str, dict[str, Any]],
 ) -> None:
-    """A request the connected Lekto does not take yet says to update Lekto."""
-    message = "POST /documents with space_id needs Lekto 0.20.0 or newer; this is Lekto 0.19.1"
-    lekto.documents.upload.side_effect = LektoUnsupportedError(message)
+    """Every request of the actions the connected Lekto does not take yet says to update Lekto."""
+    failing, action, data = case
+    message = "A request needs Lekto 0.20.0 or newer; this is Lekto 0.19.1"
+    resource, method = failing.split(".")
+    getattr(getattr(lekto, resource), method).side_effect = LektoUnsupportedError(message)
+    _never_named(loaded)
 
     with pytest.raises(HomeAssistantError) as raised:
-        await _call(hass, loaded, "upload", file=FILE)
+        await _call(hass, loaded, action, **data)
 
     assert raised.value.translation_key == "lekto_too_old"
-    assert raised.value.translation_placeholders == {"error": message}
+    assert raised.value.translation_placeholders is not None
+    assert raised.value.translation_placeholders["error"] == message
 
 
 async def test_upload_not_local(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
@@ -235,8 +293,8 @@ async def test_upload_space_without_rights(
 async def test_upload_space_unreachable(
     hass: HomeAssistant, lekto: MagicMock, loaded: MockConfigEntry
 ) -> None:
-    """Lekto not giving the spaces fails the action."""
-    loaded.runtime_data.names._fetched.clear()
+    """Lekto not giving the spaces, and never having given them, fails the action."""
+    _never_named(loaded)
     lekto.spaces.list.side_effect = LektoConnectionError("refused")
 
     with pytest.raises(HomeAssistantError) as raised:
@@ -333,18 +391,49 @@ async def test_upload_already_in_unreadable(
 
 
 @pytest.mark.usefixtures("media")
+@pytest.mark.parametrize(
+    "error",
+    [
+        LektoValidationError(Problem(title="Unprocessable Content", status=422)),
+        LektoApiError(Problem(title="Unsupported Media Type", status=415)),
+        LektoApiError(Problem(title="Content Too Large", status=413)),
+    ],
+    ids=["content", "type", "size"],
+)
 async def test_upload_refused(
-    hass: HomeAssistant, lekto: MagicMock, loaded: MockConfigEntry
+    hass: HomeAssistant, lekto: MagicMock, loaded: MockConfigEntry, error: LektoApiError
 ) -> None:
-    """A file Lekto refuses is the user's to change."""
-    lekto.documents.upload.side_effect = LektoValidationError(
-        Problem(title="Unprocessable", status=422)
-    )
+    """A file Lekto refuses for its content, type or size is the user's to change."""
+    lekto.documents.upload.side_effect = error
 
-    with pytest.raises(ServiceValidationError) as raised:
+    with pytest.raises(HomeAssistantError) as raised:
         await _call(hass, loaded, "upload", file=FILE)
 
+    assert type(raised.value) is ServiceValidationError
     assert raised.value.translation_key == "file_refused"
+    assert raised.value.translation_placeholders == {"error": str(error)}
+
+
+async def test_upload_from_media_folder(
+    hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry, tmp_path: Path
+) -> None:
+    """A file in Home Assistant's own media goes; one whose name tells no type is refused."""
+    hass.config.media_dirs = {"local": str(tmp_path)}
+    for name in ("bill.pdf", "scan"):
+        await hass.async_add_executor_job((tmp_path / name).write_bytes, b"%PDF-1.7 made up")
+    assert await setup_integration(hass, config_entry)
+
+    await _call(hass, config_entry, "upload", file=FILE)
+    lekto.documents.upload.assert_awaited_once_with(b"%PDF-1.7 made up", "bill.pdf", space_id=None)
+    with pytest.raises(ServiceValidationError) as raised:
+        await _call(
+            hass,
+            config_entry,
+            "upload",
+            file=FILE | {"media_content_id": "media-source://media_source/local/scan"},
+        )
+
+    assert raised.value.translation_key == "file_without_type"
 
 
 async def test_upload_unresolvable(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
@@ -437,6 +526,54 @@ async def test_count_filtered(
     )
 
 
+async def test_count_tag_of_documents(
+    hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry
+) -> None:
+    """A tag's name stands for a tag of documents, not for a contact group called alike."""
+    group = TagOut.model_construct(
+        id=UUID("0195f3c2-7a10-7c4e-9b1d-2f6a8e4c2202"), name="Car", scope="contact"
+    )
+
+    async def tags(*, scope: str | None = None) -> list[TagOut]:
+        return [tag for tag in [*TAGS, group] if scope is None or tag.scope == scope]
+
+    lekto.tags.list.side_effect = tags
+    assert await setup_integration(hass, config_entry)
+
+    await _call(hass, config_entry, "count", tag=["Car"])
+
+    lekto.tags.list.assert_awaited_with(scope="document")
+    assert lekto.documents.count.await_args.kwargs["tag_id"] == [TAGS[0].id]
+
+
+@pytest.mark.parametrize(("action", "method"), [("count", "count"), ("list_documents", "page")])
+async def test_several_tags_take_all(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    config_entry: MockConfigEntry,
+    action: str,
+    method: str,
+) -> None:
+    """Several tags go to Lekto in one filter, which takes all of them; the texts say so."""
+    other = TagOut.model_construct(
+        id=UUID("0195f3c2-7a10-7c4e-9b1d-2f6a8e4c2203"), name="Insurance", scope="document"
+    )
+    lekto.tags.list.return_value = [*TAGS, other]
+    assert await setup_integration(hass, config_entry)
+
+    await _call(hass, config_entry, action, tag=["Car", "Insurance"])
+
+    assert getattr(lekto.documents, method).await_args.kwargs["tag_id"] == [TAGS[0].id, other.id]
+    for language, wording in ALL_TAGS.items():
+        path = INTEGRATION / "translations" / f"{language}.json"
+        texts = json.loads(path.read_text(encoding="utf-8"))["services"][action]["fields"]
+        assert texts["tag"]["description"].startswith(wording)
+    rows = ACTIONS_DOC.read_text(encoding="utf-8").splitlines()
+    assert next(row for row in rows if row.startswith("| `tag` |")).startswith(
+        f"| `tag` | {ALL_TAGS['en']}"
+    )
+
+
 async def test_outside_the_inbox(
     hass: HomeAssistant, lekto: MagicMock, loaded: MockConfigEntry
 ) -> None:
@@ -454,6 +591,31 @@ async def test_count_unknown_name(hass: HomeAssistant, loaded: MockConfigEntry) 
         await _call(hass, loaded, "count", contact=["Nobody"])
 
     assert raised.value.translation_key == "unknown_name"
+
+
+@pytest.mark.parametrize(
+    ("asking", "key"),
+    [(LektoConnectionError("refused"), "action_failed"), (None, "unknown_name")],
+    ids=["Lekto cannot be asked", "Lekto answered"],
+)
+async def test_count_new_name_later(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    loaded: MockConfigEntry,
+    asking: LektoConnectionError | None,
+    key: str,
+) -> None:
+    """A name not known after a refetch is unknown only when Lekto could be asked."""
+    now = [monotonic()]
+    with patch("custom_components.lekto.names.monotonic", lambda: now[0]):
+        await loaded.runtime_data.names.ids(Kind.TAG, "Car")
+        now[0] += MIN_AGE + 1
+        lekto.tags.list.side_effect = asking
+
+        with pytest.raises(HomeAssistantError) as raised:
+            await _call(hass, loaded, "count", tag=["Tax 2026"])
+
+    assert raised.value.translation_key == key
 
 
 async def test_count_name_without_rights(
@@ -607,11 +769,11 @@ async def test_refused_values(
 async def test_list_processing_and_unnamed(
     hass: HomeAssistant, lekto: MagicMock, loaded: MockConfigEntry
 ) -> None:
-    """A document in processing has no lane; a name Lekto cannot give now is empty."""
+    """A document in processing has no lane; a name Lekto has not given yet is empty."""
     lekto.documents.page.return_value = PAGE.model_copy(
         update={"items": [LISTED.model_copy(update={"lane": None})]}
     )
-    loaded.runtime_data.names._fetched.clear()
+    _never_named(loaded)
     lekto.contacts.list.side_effect = LektoConnectionError("refused")
 
     response = await _call(hass, loaded, "list_documents", fields=["lane", "contact"])
@@ -620,8 +782,28 @@ async def test_list_processing_and_unnamed(
     assert response["documents"][0]["contact"] is None
 
 
+def _selector(key: str, validator: Any) -> dict[str, Any]:
+    """Return the selector, with the settings it must have, that offers what ``validator`` takes."""
+    if key == ATTR_CONFIG_ENTRY_ID:
+        return {"config_entry": {"integration": DOMAIN}}
+    if isinstance(validator, MediaSelector):
+        return {"media": {"accept": validator.config["accept"]}}
+    simple = {str: "text", cv.boolean: "boolean", cv.date: "date"}
+    if not isinstance(validator, probatio.All):
+        return {simple[validator]: None}
+    first, second = validator.validators
+    if isinstance(second, probatio.Range):
+        return {"number": {"min": second.min, "max": second.max}}
+    assert first is cv.ensure_list
+    (item,) = second
+    if isinstance(item, probatio.In):
+        return {"select": {"options": item.container, "multiple": True}}
+    assert item is cv.string
+    return {"text": {"multiple": True}}
+
+
 def test_services_yaml_in_step() -> None:
-    """The action editor offers what the schemas take: fields, lanes, file types, the limit."""
+    """The action editor offers what the schemas take: fields, selectors, choices, the limit."""
     described = load_yaml_dict(str(INTEGRATION / "services.yaml"))
 
     assert {
@@ -631,6 +813,12 @@ def test_services_yaml_in_step() -> None:
         action: {key.schema: isinstance(key, probatio.Required) for key in schema.schema}
         for action, schema in SCHEMAS.items()
     }
+    for action, schema in SCHEMAS.items():
+        for key, validator in schema.schema.items():
+            selector = described[action]["fields"][key.schema]["selector"]
+            ((kind, settings),) = _selector(key.schema, validator).items()
+            assert list(selector) == [kind], (action, key.schema)
+            assert (settings or {}).items() <= (selector[kind] or {}).items(), (action, key)
     listed = described["list_documents"]["fields"]
     counted = described["count"]["fields"]
     assert counted == {name: listed[name] for name in counted}
@@ -638,7 +826,7 @@ def test_services_yaml_in_step() -> None:
     assert listed["lane"]["selector"]["select"]["options"] == LANE_FILTERS
     assert listed["fields"]["selector"]["select"]["options"] == LIST_FIELDS
     assert listed["limit"]["default"] == DEFAULT_LIMIT
-    assert listed["limit"]["selector"]["number"] == {"min": 1, "max": MAX_LIMIT, "mode": "box"}
+    assert listed["limit"]["selector"]["number"]["max"] == MAX_LIMIT
 
 
 @pytest.mark.parametrize("language", ["en", "de"])
@@ -651,4 +839,26 @@ def test_selectors_translated(language: str) -> None:
         "document_fields": LIST_FIELDS,
         "event_fields": list(EVENT_FIELDS),
         "lane": LANE_FILTERS,
+    }
+
+
+def _texts(texts: dict[str, Any], path: str = "") -> Iterator[tuple[str, str]]:
+    for key, value in texts.items():
+        if isinstance(value, dict):
+            yield from _texts(value, f"{path}{key}.")
+        else:
+            yield f"{path}{key}", value
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_rights_in_texts(language: str) -> None:
+    """Every right a text names is one of what its capabilities need, and none is missing."""
+    path = INTEGRATION / "translations" / f"{language}.json"
+    texts = json.loads(path.read_text(encoding="utf-8"))
+
+    named = {key: set(rights) for key, text in _texts(texts) if (rights := RIGHT.findall(text))}
+
+    assert named == {
+        key: set().union(*(RIGHTS[capability] for capability in capabilities))
+        for key, capabilities in RIGHTS_IN_TEXTS.items()
     }

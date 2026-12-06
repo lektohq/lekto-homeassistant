@@ -2,6 +2,7 @@
 
 import warnings
 from typing import TYPE_CHECKING, Any, Final
+from urllib.parse import urlsplit
 
 from homeassistant.const import CONF_API_TOKEN, CONF_URL, CONF_VERIFY_SSL, Platform
 from homeassistant.exceptions import (
@@ -13,16 +14,19 @@ from homeassistant.exceptions import (
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.httpx_client import get_async_client
 from pylekto import (
+    LektoApiError,
     LektoAuthenticationError,
     LektoClient,
     LektoError,
     LektoForbiddenError,
+    LektoRateLimitError,
     LektoResponseError,
+    LektoServerError,
     LektoVersionWarning,
 )
 
 from .capabilities import Capability, capabilities, missing_rights, rights_text
-from .const import DOMAIN, MINIMUM_LEKTO, REQUIRED_RIGHTS
+from .const import DOMAIN, MINIMUM_LEKTO, REQUIRED_RIGHTS, RETRY_AFTER_MAX
 from .coordinator import LektoConfigEntry, LektoCoordinator
 from .repairs import note_issues
 from .services import async_setup_services
@@ -65,6 +69,16 @@ def create_client(hass: HomeAssistant, data: Mapping[str, Any]) -> LektoClient:
     )
 
 
+def carries_user(url: str) -> bool:
+    """Whether an address names a user or a password, which httpx2 sends in place of the token."""
+    try:
+        netloc = urlsplit(url).netloc
+    except ValueError:
+        # An address that cannot be read fails when connecting, with its own error.
+        return False
+    return "@" in netloc
+
+
 def connect_error(err: LektoError) -> str:
     """Name why connecting failed: the key of the flows' error and of the setup's message."""
     if isinstance(err, LektoAuthenticationError):
@@ -72,7 +86,11 @@ def connect_error(err: LektoError) -> str:
     # An upload token may not even ask who it is.
     if isinstance(err, LektoForbiddenError):
         return "missing_rights"
-    if isinstance(err, LektoResponseError):
+    # A server that is busy or failing may be Lekto, and a later try may reach it.
+    if isinstance(err, LektoRateLimitError | LektoServerError):
+        return "cannot_connect"
+    # Any other refusal, such as the 404 of another web server, says the address leads elsewhere.
+    if isinstance(err, LektoResponseError | LektoApiError):
         return "unsupported"
     return "cannot_connect"
 
@@ -88,12 +106,32 @@ def _setup_placeholders(key: str) -> dict[str, str] | None:
 
 async def async_setup_entry(hass: HomeAssistant, entry: LektoConfigEntry) -> None:
     """Connect to Lekto and check that the token still fits the entry."""
-    client = create_client(hass, entry.data)
+    # An entry made before the flows refused such an address may still hold one.
+    if carries_user(entry.data[CONF_URL]):
+        raise ConfigEntryError(translation_domain=DOMAIN, translation_key="url_with_user")
+    try:
+        client = create_client(hass, entry.data)
+    except ValueError as err:
+        # What pylekto refuses beside such an address is a token no header carries.
+        raise ConfigEntryAuthFailed(
+            translation_domain=DOMAIN, translation_key="invalid_auth"
+        ) from err
     try:
         me = await client.connect()
+    except LektoRateLimitError as err:
+        # A proxy that throttles waits as long as it asks, as the numbers and the stream do.
+        raise ConfigEntryNotReady(
+            translation_domain=DOMAIN,
+            translation_key="cannot_connect",
+            retry_after=None if err.retry_after is None else min(err.retry_after, RETRY_AFTER_MAX),
+        ) from err
     except LektoError as err:
         key = connect_error(err)
-        raise SETUP_ERRORS[key](
+        error = SETUP_ERRORS[key]
+        if isinstance(err, LektoApiError) and key == "unsupported":
+            # A proxy answers such a refusal, a 404 mostly, while Lekto starts behind it.
+            error = ConfigEntryNotReady
+        raise error(
             translation_domain=DOMAIN,
             translation_key=key,
             translation_placeholders=_setup_placeholders(key),

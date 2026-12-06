@@ -11,9 +11,9 @@ Uploads a file from Home Assistant's media to Lekto, which processes it like any
 | Field | Required | Meaning |
 | --- | --- | --- |
 | `config_entry_id` | yes | The Lekto instance |
-| `file` | yes | A PDF, a JPEG, PNG or TIFF image, or a mail (`.eml`) from Home Assistant's media, such as the folder `media` |
+| `file` | yes | A PDF, a JPEG, PNG or TIFF image, or a mail (`.eml`) from Home Assistant's media, such as the folder `media`; Home Assistant takes only a file whose name ends in its type's extension |
 | `name` | no | The name Lekto keeps; the file's own name if empty. Without an extension it gets the file's |
-| `space` | no | The name of the space the document goes to; the token user's personal space if empty. Needs `spaces:read` with `admin:documents_all` |
+| `space` | no | The name of the space the document goes to; a personal space goes by its user's name, as Lekto shows it. The token user's personal space if empty. Needs `spaces:read` with `admin:documents_all` |
 
 Needs `documents:upload`. The response holds `document_id` and `url`, the document in Lekto's web
 interface. A file Lekto holds already fails the action with the id of the document it holds, if the
@@ -52,12 +52,13 @@ and several filters narrow each other. They cover the whole household.
 | `lane` | Only documents in these lanes: `green` (went through or was resolved; in the inbox such a document shows as new), `yellow` (review), `red` (action needed), `processing` |
 | `contact` | Only documents of these contacts, by name; needs `master_data:read` |
 | `document_type` | Only documents of these types, by name; needs `master_data:read` |
-| `tag` | Only documents with any of these tags, by name, closed ones too; needs `master_data:read` |
+| `tag` | Only documents with all of these tags, by name, closed ones too; needs `master_data:read` |
 | `space` | Only documents in these spaces, by name; needs `spaces:read` with `admin:documents_all` |
 | `date_from`, `date_to` | Only documents dated within these days |
 
 Names are compared without regard to case; a name several contacts share takes all of them, a
-name Lekto does not know fails the action.
+name Lekto does not know fails the action. A personal space goes by its user's name, as Lekto
+shows it: the display name, else the username.
 
 ## `lekto.count`
 
@@ -85,7 +86,8 @@ Lists the household's documents that match the filters, newest first by when the
 | `fields` | What each document carries beside `id`, `title`, `date` and `url`: `lane` (empty while Lekto processes the document), `contact`, `document_type`, `tags` (these three need `master_data:read`), `space` (needs `spaces:read` with `admin:documents_all`) |
 
 The response holds `documents`, newest first. A name is empty when the token lacks its right or
-Lekto cannot give it at the moment; a filter by name fails then.
+Lekto has not given the names yet and cannot at the moment; a filter by name fails then. Names
+Lekto gave once stay in use while it cannot give them again.
 
 ```yaml
 action: lekto.list_documents

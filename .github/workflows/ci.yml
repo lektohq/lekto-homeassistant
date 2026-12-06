@@ -24,6 +24,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       - run: uv sync --locked
       - run: uv run ruff check --output-format=github .
@@ -39,6 +41,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       - run: uv sync --locked
       - run: uv run mypy
@@ -49,28 +53,54 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       - run: uv sync --locked
       - run: uv run pytest
 
+  # The same tests against the oldest Home Assistant hacs.json allows, the one source of the minimum;
+  # the job above runs the release pyproject.toml pins and uv.lock holds, which Renovate raises
+  # together. --with overrides that pin; the first command fails when it did not install exactly
+  # the minimum.
+  tests-minimum:
+    name: tests (minimum Home Assistant)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - name: Test with the minimum Home Assistant
+        run: |
+          minimum="$(jq -r .homeassistant hacs.json)"
+          uv run --locked --with "pytest-homeassistant==${minimum}" python -c \
+            'import sys; from homeassistant.const import __version__ as v; sys.exit(0 if v == sys.argv[1] else f"Home Assistant {v}, not {sys.argv[1]}")' "$minimum"
+          uv run --locked --with "pytest-homeassistant==${minimum}" pytest
+
   # Home Assistant's own check of the integration (manifest, brand, translations, services). It
   # skips the quality scale of a custom integration: tests/test_quality_scale.py holds that.
-  # The image of the release the tests run against; the action home-assistant/actions/hassfest
-  # runs the same image, but untagged and from a branch without versions.
+  # The image of the release the tests run against (a test holds its tag equal to the Home
+  # Assistant of uv.lock); the action home-assistant/actions/hassfest
+  # runs the same image, but untagged and from a branch without versions. The digest stands beside
+  # the tag, as a tag can be moved; Renovate raises both with the pin of pytest-homeassistant.
   hassfest:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       # renovate: datasource=docker depName=ghcr.io/home-assistant/hassfest
-      HASSFEST_IMAGE: ghcr.io/home-assistant/hassfest:2026.11.0
+      HASSFEST_IMAGE: ghcr.io/home-assistant/hassfest:2026.11.0@sha256:f9ac52cfe0f7b8770334f191e6713aa9f10f0906a989bd38d75a4933534144c7
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: docker run --rm -v "${GITHUB_WORKSPACE}:/github/workspace" "$HASSFEST_IMAGE"
 
   # The one check the ruleset of main requires.
   passed:
     name: CI passed
-    needs: [lint, typing, tests, hassfest]
+    needs: [lint, typing, tests, tests-minimum, hassfest]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

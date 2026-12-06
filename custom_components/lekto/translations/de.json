@@ -9,7 +9,8 @@
       "invalid_auth": "Lekto nimmt das Token nicht an: Es ist unbekannt, abgelaufen oder widerrufen.",
       "missing_rights": "Dem Token fehlen Rechte. Nötig sind {rights}.",
       "unknown": "Unerwarteter Fehler.",
-      "unsupported": "Der Server antwortet nicht wie Lekto: Die Adresse führt woandershin, oder Lekto ist zu alt für diese Integration, die Lekto {minimum} oder neuer braucht."
+      "unsupported": "Der Server antwortet nicht wie Lekto: Die Adresse führt woandershin, oder Lekto ist zu alt für diese Integration, die Lekto {minimum} oder neuer braucht.",
+      "url_with_user": "Die Adresse enthält einen Benutzer oder ein Passwort, die Lekto statt des Tokens bekäme. Die Adresse ohne beides eintragen."
     },
     "step": {
       "reauth_confirm": {
@@ -169,6 +170,9 @@
     "file_refused": {
       "message": "Lekto hat die Datei abgelehnt: {error}"
     },
+    "file_without_type": {
+      "message": "Home Assistant gibt nur eine Datei weiter, deren Name mit der Endung ihres Typs endet, etwa .pdf."
+    },
     "invalid_auth": {
       "message": "Lekto nimmt das Token nicht an: Es ist unbekannt, abgelaufen oder widerrufen."
     },
@@ -189,6 +193,9 @@
     },
     "update_failed": {
       "message": "Abruf der Zahlen von Lekto fehlgeschlagen: {error}"
+    },
+    "url_with_user": {
+      "message": "Die Adresse enthält einen Benutzer oder ein Passwort, die Lekto statt des Tokens bekäme. Den Eintrag mit der Adresse ohne beides neu konfigurieren."
     },
     "wrong_instance": {
       "message": "Die Adresse führt zu einer anderen Lekto-Instanz als der eingerichteten. Den Eintrag mit der richtigen Adresse neu konfigurieren."
@@ -243,7 +250,7 @@
     },
     "lekto_older": {
       "title": "Lekto ({name}): Lekto aktualisieren",
-      "description": "Lekto {lekto_version} ist älter, als diese Integration unterstützt: Sie braucht Lekto {minimum} oder neuer. Manche Zahlen, Ereignisse oder Aktionen können fehlschlagen; der Eintrag richtet sich womöglich gar nicht ein. Lekto dort aktualisieren, wo es läuft; die Reparatur verschwindet, sobald es neu genug ist."
+      "description": "Lekto {lekto_version} ist älter, als diese Integration unterstützt: Sie braucht Lekto {minimum} oder neuer. Manche Zahlen, Ereignisse oder Aktionen können fehlschlagen; der Eintrag richtet sich womöglich gar nicht ein. Lekto dort aktualisieren, wo es läuft. Die Reparatur verschwindet, sobald sich der Eintrag mit einem Lekto, das neu genug ist, wieder einrichtet: von selbst, wenn das Token system:read hat, sonst den Eintrag nach dem Update neu laden."
     }
   },
   "options": {
@@ -319,11 +326,11 @@
         },
         "tag": {
           "name": "Tag",
-          "description": "Nur Dokumente mit einem dieser Tags, über den Namen. Braucht master_data:read."
+          "description": "Nur Dokumente mit allen diesen Tags, über den Namen. Braucht master_data:read."
         },
         "space": {
           "name": "Space",
-          "description": "Nur Dokumente in diesen Spaces, über den Namen. Braucht spaces:read mit admin:documents_all."
+          "description": "Nur Dokumente in diesen Spaces, über den Namen, ein persönlicher Space über den Namen seines Nutzers. Braucht spaces:read mit admin:documents_all."
         },
         "date_from": {
           "name": "Von",
@@ -375,11 +382,11 @@
         },
         "tag": {
           "name": "Tag",
-          "description": "Nur Dokumente mit einem dieser Tags, über den Namen. Braucht master_data:read."
+          "description": "Nur Dokumente mit allen diesen Tags, über den Namen. Braucht master_data:read."
         },
         "space": {
           "name": "Space",
-          "description": "Nur Dokumente in diesen Spaces, über den Namen. Braucht spaces:read mit admin:documents_all."
+          "description": "Nur Dokumente in diesen Spaces, über den Namen, ein persönlicher Space über den Namen seines Nutzers. Braucht spaces:read mit admin:documents_all."
         },
         "date_from": {
           "name": "Von",
@@ -395,7 +402,7 @@
         },
         "fields": {
           "name": "Felder",
-          "description": "Was jedes Dokument neben ID, Titel, Datum und Link mitbringt. Kontakt, Typ und Tags brauchen master_data:read, Space braucht spaces:read; ohne das Recht bleibt das Feld leer."
+          "description": "Was jedes Dokument neben ID, Titel, Datum und Link mitbringt. Kontakt, Typ und Tags brauchen master_data:read, Space braucht spaces:read mit admin:documents_all; ohne das Recht bleibt das Feld leer."
         }
       }
     },
@@ -417,7 +424,7 @@
         },
         "space": {
           "name": "Space",
-          "description": "Der Name des Space, in den das Dokument geht; leer: der persönliche Space des Token-Nutzers."
+          "description": "Der Name des Space, in den das Dokument geht, ein persönlicher Space über den Namen seines Nutzers; leer: der persönliche Space des Token-Nutzers. Braucht spaces:read mit admin:documents_all."
         }
       }
     }

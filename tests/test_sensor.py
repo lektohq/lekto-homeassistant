@@ -1,5 +1,6 @@
 """The sensors: the household's documents in numbers."""
 
+import logging
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
@@ -22,7 +23,7 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from custom_components.lekto.const import DOMAIN
 from custom_components.lekto.coordinator import LektoData
 
-from . import setup_integration
+from . import next_update, setup_integration
 from .const import INSTANCE_ID, URL, health, inbox_summary, jobs_summary
 
 if TYPE_CHECKING:
@@ -52,13 +53,6 @@ DIAGNOSTIC = [
     "sensor.lekto_search_index_waiting",
     *DISABLED,
 ]
-
-
-async def _next_update(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
-    # The coordinator adds a fraction of a second to 60 seconds and refreshes in the background.
-    freezer.tick(timedelta(seconds=61))
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done(wait_background_tasks=True)
 
 
 @pytest.mark.usefixtures("lekto")
@@ -115,17 +109,7 @@ async def test_worst_lane_unknown(
     assert state.state == STATE_UNKNOWN
 
 
-@pytest.fixture
-async def loaded_entry(
-    hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry
-) -> MockConfigEntry:
-    """Return the config entry, set up with the client of ``lekto``."""
-    await setup_integration(hass, config_entry)
-    assert config_entry.runtime_data.client is lekto
-    return config_entry
-
-
-@pytest.mark.usefixtures("loaded_entry")
+@pytest.mark.usefixtures("loaded")
 async def test_update_rate_limited(
     hass: HomeAssistant, lekto: MagicMock, freezer: FrozenDateTimeFactory
 ) -> None:
@@ -133,10 +117,10 @@ async def test_update_rate_limited(
     lekto.inbox.summary.side_effect = LektoRateLimitError(
         Problem(title="Too Many Requests", status=429), 300.0
     )
-    await _next_update(hass, freezer)
+    await next_update(hass, freezer)
     asked = lekto.inbox.summary.await_count
 
-    await _next_update(hass, freezer)
+    await next_update(hass, freezer)
 
     assert lekto.inbox.summary.await_count == asked
     freezer.tick(timedelta(seconds=240))
@@ -145,7 +129,7 @@ async def test_update_rate_limited(
     assert lekto.inbox.summary.await_count == asked + 1
 
 
-@pytest.mark.usefixtures("loaded_entry")
+@pytest.mark.usefixtures("loaded")
 @pytest.mark.parametrize("retry_after", [864000.0, float("inf")])
 async def test_update_rate_limited_for_long(
     hass: HomeAssistant,
@@ -157,7 +141,7 @@ async def test_update_rate_limited_for_long(
     lekto.inbox.summary.side_effect = LektoRateLimitError(
         Problem(title="Too Many Requests", status=429), retry_after
     )
-    await _next_update(hass, freezer)
+    await next_update(hass, freezer)
     asked = lekto.inbox.summary.await_count
 
     freezer.tick(timedelta(hours=23))
@@ -171,7 +155,7 @@ async def test_update_rate_limited_for_long(
     assert lekto.inbox.summary.await_count == asked + 1
 
 
-@pytest.mark.usefixtures("loaded_entry")
+@pytest.mark.usefixtures("loaded")
 @pytest.mark.parametrize("retry_after", [2.0, None])
 async def test_update_rate_limited_briefly(
     hass: HomeAssistant,
@@ -183,7 +167,7 @@ async def test_update_rate_limited_briefly(
     lekto.inbox.summary.side_effect = LektoRateLimitError(
         Problem(title="Too Many Requests", status=429), retry_after
     )
-    await _next_update(hass, freezer)
+    await next_update(hass, freezer)
     asked = lekto.inbox.summary.await_count
 
     freezer.tick(timedelta(seconds=30))
@@ -191,11 +175,11 @@ async def test_update_rate_limited_briefly(
     await hass.async_block_till_done(wait_background_tasks=True)
 
     assert lekto.inbox.summary.await_count == asked
-    await _next_update(hass, freezer)
+    await next_update(hass, freezer)
     assert lekto.inbox.summary.await_count == asked + 1
 
 
-@pytest.mark.usefixtures("loaded_entry")
+@pytest.mark.usefixtures("loaded")
 @pytest.mark.parametrize("failing", ["inbox", "documents", "jobs"])
 async def test_update_failed(
     hass: HomeAssistant,
@@ -212,8 +196,8 @@ async def test_update_failed(
     }[failing]
 
     request.side_effect = LektoConnectionError("refused")
-    await _next_update(hass, freezer)
-    await _next_update(hass, freezer)
+    await next_update(hass, freezer)
+    await next_update(hass, freezer)
 
     state = hass.states.get("sensor.lekto_inbox_open")
     assert state is not None
@@ -221,7 +205,7 @@ async def test_update_failed(
     assert caplog.text.count("Error fetching lekto data") == 1
 
     request.side_effect = None
-    await _next_update(hass, freezer)
+    await next_update(hass, freezer)
 
     state = hass.states.get("sensor.lekto_inbox_open")
     assert state is not None
@@ -241,7 +225,7 @@ async def test_first_refresh_failed(
     assert config_entry.error_reason_translation_key == "update_failed"
 
 
-@pytest.mark.usefixtures("loaded_entry")
+@pytest.mark.usefixtures("loaded")
 @pytest.mark.parametrize("failing", ["inbox", "jobs", "classifier"])
 async def test_update_starts_reauth(
     hass: HomeAssistant, lekto: MagicMock, freezer: FrozenDateTimeFactory, failing: str
@@ -253,7 +237,7 @@ async def test_update_starts_reauth(
         "classifier": lekto.classifier.status,
     }[failing].side_effect = LektoAuthenticationError(Problem(title="Unauthorized", status=401))
 
-    await _next_update(hass, freezer)
+    await next_update(hass, freezer)
 
     state = hass.states.get("sensor.lekto_inbox_open")
     assert state is not None
@@ -339,6 +323,41 @@ async def test_without_search_and_classifier(
         assert state.state != STATE_UNAVAILABLE
 
 
+@pytest.mark.usefixtures("loaded")
+async def test_search_and_classifier_lost_logged(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A search index or classifier that stops answering is logged once, and when it is back."""
+    unavailable = LektoServerError(Problem(title="Unavailable", status=503))
+    lekto.search.status.side_effect = unavailable
+    lekto.classifier.status.side_effect = unavailable
+
+    with caplog.at_level(logging.INFO, "custom_components.lekto.coordinator"):
+        await next_update(hass, freezer)
+        await next_update(hass, freezer)
+        state = hass.states.get("sensor.lekto_search_index_waiting")
+        assert state is not None
+        assert state.state == STATE_UNAVAILABLE
+        lekto.search.status.side_effect = None
+        lekto.classifier.status.side_effect = None
+        await next_update(hass, freezer)
+        await next_update(hass, freezer)
+
+    assert [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "custom_components.lekto.coordinator"
+    ] == [
+        "Lekto's search index does not answer: 503 Unavailable",
+        "Lekto's classifier does not answer: 503 Unavailable",
+        "Lekto's search index answers again",
+        "Lekto's classifier answers again",
+    ]
+
+
 @pytest.mark.parametrize(("status", "value"), [("degraded", "degraded"), ("unavailable", "down")])
 async def test_health(
     hass: HomeAssistant,
@@ -377,3 +396,56 @@ def test_system_needs_the_right() -> None:
 
     with pytest.raises(RuntimeError, match="system:read"):
         assert data.system
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default", "loaded")
+async def test_services_not_logged_while_lekto_is_down(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A proxy that answers 502 to everything says nothing of the search index or classifier."""
+    down = LektoServerError(Problem(title="Bad Gateway", status=502))
+    requests = [
+        lekto.inbox.summary,
+        lekto.documents.count,
+        lekto.health.get,
+        lekto.jobs.summary,
+        lekto.search.status,
+        lekto.classifier.status,
+        lekto.version.get,
+    ]
+
+    with caplog.at_level(logging.INFO, "custom_components.lekto"):
+        for request in requests:
+            request.side_effect = down
+        await next_update(hass, freezer)
+        for request in requests:
+            request.side_effect = None
+        await next_update(hass, freezer)
+
+    assert not [
+        record.getMessage()
+        for record in caplog.records
+        if "search index" in record.getMessage() or "classifier" in record.getMessage()
+    ]
+
+
+@pytest.mark.usefixtures("loaded")
+async def test_service_not_logged_while_the_numbers_fail(
+    hass: HomeAssistant,
+    lekto: MagicMock,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The inbox fails while the diagnostics answer: nothing is said of the search index yet."""
+    lekto.inbox.summary.side_effect = LektoServerError(Problem(title="Bad Gateway", status=502))
+    lekto.search.status.side_effect = LektoServerError(Problem(title="Unavailable", status=503))
+
+    with caplog.at_level(logging.INFO, "custom_components.lekto.coordinator"):
+        await next_update(hass, freezer)
+
+    assert not [
+        record.getMessage() for record in caplog.records if "search index" in record.getMessage()
+    ]

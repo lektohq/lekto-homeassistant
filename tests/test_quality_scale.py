@@ -8,6 +8,7 @@ check; the rules it checks through a flow or a setup are held by the tests of th
 import ast
 import json
 import re
+import tomllib
 from importlib import metadata
 from pathlib import Path
 
@@ -132,13 +133,15 @@ def test_entry_parameter_typed(module: str) -> None:
 
 
 def test_config_entry_named_once() -> None:
-    """Only the alias ``LektoConfigEntry`` names Home Assistant's ``ConfigEntry``."""
+    """Only ``LektoConfigEntry`` names Home Assistant's ``ConfigEntry``, under any name."""
     users = {
         path.name
         for path in INTEGRATION.glob("*.py")
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
         if (isinstance(node, ast.Name) and node.id == "ConfigEntry")
         or (isinstance(node, ast.Attribute) and node.attr == "ConfigEntry")
+        # An import under another name hides every later use from the two checks above.
+        or (isinstance(node, ast.alias) and node.name.rpartition(".")[2] == "ConfigEntry")
     }
 
     assert users == {"coordinator.py"}
@@ -160,16 +163,66 @@ def test_requirements_typed() -> None:
     assert not untyped
 
 
-def test_the_documentation_names_the_oldest_lekto() -> None:
-    """Every "Lekto X or newer" and "from X on" names the Lekto the pinned pylekto needs."""
-    root = INTEGRATION.parent.parent
-    texts = [root / "README.md", *(root / "docs").glob("*.md")]
-    named = {
+def test_tests_run_the_shipped_pylekto() -> None:
+    """The tests run the pylekto the manifest ships, and pyproject.toml pins that one too."""
+    manifest = json.loads((INTEGRATION / "manifest.json").read_text(encoding="utf-8"))
+    pyproject = INTEGRATION.parent.parent / "pyproject.toml"
+    project = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+
+    shipped = {
         version
-        for path in texts
-        for version in re.findall(
-            r"Lekto ([0-9]+\.[0-9]+\.[0-9]+) or newer|Lekto from ([0-9.]+[0-9]) on",
-            " ".join(path.read_text(encoding="utf-8").split()),
-        )
+        for requirement in manifest["requirements"]
+        for name, _, version in [requirement.partition("==")]
+        if name == "pylekto"
     }
-    assert {part for found in named for part in found if part} == {MINIMUM_LEKTO}
+    pinned = [
+        requirement
+        for requirement in project["dependency-groups"]["dev"]
+        if re.match(r"pylekto\b", requirement)
+    ]
+
+    assert shipped == {metadata.version("pylekto")}
+    assert pinned == [f"pylekto=={metadata.version('pylekto')}"]
+
+
+VERSION = re.compile(r"(?<![\w.])v?(\d+(?:\.\d+){1,3})\b")
+# Home Assistant is numbered by year and month; the documentation names no other version.
+HOME_ASSISTANT = re.compile(r"20\d\d\.\d+(?:\.\d+)?")
+
+
+def _lekto_versions(text: str) -> set[str]:
+    """Return every version a text names that is not one of Home Assistant."""
+    return {version for version in VERSION.findall(text) if not HOME_ASSISTANT.fullmatch(version)}
+
+
+@pytest.mark.parametrize(
+    ("text", "named"),
+    [
+        ("Lekto 0.18.0 or newer", {"0.18.0"}),
+        ("Lekto 0.18 and newer", {"0.18"}),
+        ("requires Lekto 0.18", {"0.18"}),
+        ("Lekto 0.18+", {"0.18"}),
+        ("Lekto >= 0.18", {"0.18"}),
+        ("**Lekto 0.18** or newer", {"0.18"}),
+        ("Lekto `0.18.0` or newer", {"0.18.0"}),
+        ("Lekto v0.18 or newer", {"0.18"}),
+        ("A Lekto older than 0.18.", {"0.18"}),
+        ("Home Assistant 2026.11 or newer", set()),
+        ("Home Assistant 2026.11.0", set()),
+    ],
+)
+def test_versions_are_found_in_each_wording(text: str, named: set[str]) -> None:
+    """The check of the documented minimum finds a version however it is worded."""
+    assert _lekto_versions(text) == named
+
+
+def test_the_documentation_names_the_oldest_lekto() -> None:
+    """Every version the documentation names, but Home Assistant's, is the oldest Lekto."""
+    root = INTEGRATION.parent.parent
+    texts = [root / "README.md", *sorted((root / "docs").glob("*.md"))]
+
+    named = {
+        version for path in texts for version in _lekto_versions(path.read_text(encoding="utf-8"))
+    }
+
+    assert named == {MINIMUM_LEKTO}
