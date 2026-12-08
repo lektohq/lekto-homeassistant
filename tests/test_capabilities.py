@@ -30,7 +30,7 @@ if TYPE_CHECKING:
 
     from freezegun.api import FrozenDateTimeFactory
     from homeassistant.core import HomeAssistant
-    from pylekto.models import Me
+    from pylekto.models import MeAny
     from pytest_homeassistant.typing import ClientSessionGenerator
 
 MINIMAL = ["admin:count_all", "documents:count"]
@@ -421,7 +421,7 @@ async def test_one_reload(hass: HomeAssistant, lekto: MagicMock) -> None:
     await setup_integration(hass, entry)
     coordinator = entry.runtime_data
 
-    async def answer() -> Me:
+    async def answer() -> MeAny:
         # The second refusal comes while Lekto still answers the first.
         await asyncio.sleep(0)
         return me(rights=WITHOUT_SYSTEM)
@@ -442,7 +442,7 @@ async def test_one_reload(hass: HomeAssistant, lekto: MagicMock) -> None:
     "answer", [me(), LektoConnectionError("refused")], ids=["same rights", "no answer"]
 )
 async def test_reload_after_check_without_change(
-    hass: HomeAssistant, lekto: MagicMock, answer: Me | Exception
+    hass: HomeAssistant, lekto: MagicMock, answer: MeAny | Exception
 ) -> None:
     """A refusal that changed nothing leaves the next one free to set the entry up again."""
     entry = _entry()
@@ -471,7 +471,7 @@ async def test_update_during_rights_check(
     coordinator = entry.runtime_data
     answered = asyncio.Event()
 
-    async def slow_me() -> Me:
+    async def slow_me() -> MeAny:
         await answered.wait()
         return me() if rights is None else me(rights=rights)
 

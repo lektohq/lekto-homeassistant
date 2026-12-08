@@ -18,7 +18,7 @@ from .const import CONF_CAPABILITIES, DOMAIN, MINIMUM_LEKTO
 if TYPE_CHECKING:
     from homeassistant.components.repairs import RepairsFlowResult
     from homeassistant.core import HomeAssistant
-    from pylekto.models import Me
+    from pylekto.models import MeAny
 
     from .coordinator import LektoConfigEntry
 
@@ -30,7 +30,7 @@ def _lost_issue_id(entry: LektoConfigEntry, capability: Capability) -> str:
 
 
 def note_issues(
-    hass: HomeAssistant, entry: LektoConfigEntry, me: Me, given: frozenset[Capability]
+    hass: HomeAssistant, entry: LektoConfigEntry, me: MeAny, given: frozenset[Capability]
 ) -> None:
     """Raise the repairs of a setup: each capability the token lost, and a Lekto too old.
 
