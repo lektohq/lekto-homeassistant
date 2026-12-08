@@ -38,7 +38,7 @@ if TYPE_CHECKING:
 
     from freezegun.api import FrozenDateTimeFactory
     from homeassistant.core import HomeAssistant
-    from pylekto.models import Me
+    from pylekto.models import MeAny
 
 # Each of pylekto's errors with what connecting names it.
 CONNECT_ERRORS: list[tuple[LektoError, str]] = [
@@ -222,7 +222,7 @@ async def test_setup_no_longer_fits(
     hass: HomeAssistant,
     lekto: MagicMock,
     config_entry: MockConfigEntry,
-    answer: Me,
+    answer: MeAny,
     expected: tuple[str, dict[str, str] | None],
 ) -> None:
     """Another instance behind the address, or a token without the rights, fails the setup."""
@@ -250,7 +250,7 @@ async def test_setup_starts_reauth(
     lekto: MagicMock,
     config_entry: MockConfigEntry,
     error: Exception | None,
-    answer: Me | None,
+    answer: MeAny | None,
 ) -> None:
     """A refused token, or one without the rights, asks for a new token."""
     lekto.connect.side_effect = error

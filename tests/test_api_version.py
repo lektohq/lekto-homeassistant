@@ -8,7 +8,8 @@ import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
-from pylekto import API_VERSION, LektoResponseError, LektoUnsupportedError
+from pylekto import API_VERSION, LEKTO_VERSION, LektoResponseError, LektoUnsupportedError
+from pylekto.models import Me
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.lekto.const import DOMAIN, MINIMUM_LEKTO
@@ -68,11 +69,21 @@ async def test_a_newer_lekto_runs_on(
 
 
 async def test_fits(hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry) -> None:
-    """The API this integration speaks raises no repair."""
-    answer_as(lekto, api_version=API_VERSION)
+    """The API this integration speaks raises no repair.
+
+    Lekto's answer carries the user's preferences and is read as the newest ``Me``.
+    """
+    answer_as(
+        lekto,
+        lekto_version=LEKTO_VERSION,
+        api_version=API_VERSION,
+        preferences={"character_keys": True},
+    )
+    assert isinstance(lekto.connect.return_value, Me)
 
     await setup_integration(hass, config_entry)
 
+    assert config_entry.state is ConfigEntryState.LOADED
     assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE.format(config_entry.entry_id)) is None
 
 

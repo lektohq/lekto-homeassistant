@@ -36,7 +36,7 @@ if TYPE_CHECKING:
         Health,
         InboxSummaryOut,
         JobsSummaryOut,
-        Me,
+        MeAny,
         SearchStatusOut,
         VersionOut,
     )
@@ -88,7 +88,7 @@ class LektoCoordinator(DataUpdateCoordinator[LektoData]):
         hass: HomeAssistant,
         config_entry: LektoConfigEntry,
         client: LektoClient,
-        me: Me,
+        me: MeAny,
         given: frozenset[Capability],
     ) -> None:
         """Keep the client and what Lekto said about itself when it connected."""

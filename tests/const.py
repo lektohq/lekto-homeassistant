@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from homeassistant.const import CONF_API_TOKEN, CONF_URL, CONF_VERIFY_SSL
+from pydantic import TypeAdapter
 from pylekto.models import (
     ClassifierStatusOut,
     ClassifierStatusOutV0_17,
@@ -21,7 +22,7 @@ from pylekto.models import (
     JobsSummaryOut,
     ListedDocument,
     MailboxOut,
-    Me,
+    MeAny,
     MemberDetails,
     SearchStatusOut,
     SpaceOut,
@@ -42,9 +43,13 @@ NEW_TOKEN = "lekto_anotherMadeupToken"
 ENTRY_DATA = {CONF_URL: URL, CONF_API_TOKEN: TOKEN, CONF_VERIFY_SSL: True}
 
 
-def me(**changes: object) -> Me:
-    """Return Lekto's answer to ``GET /auth/me`` from the fixture, with ``changes``."""
-    return Me.model_validate(load_json_object_fixture("me.json") | changes)
+def me(**changes: object) -> MeAny:
+    """Return Lekto's answer to ``GET /auth/me`` from the fixture, with ``changes``.
+
+    In the shape pylekto reads it: with ``preferences`` a ``Me``, without them (Lekto 0.20.2 and
+    older, as the fixture) a ``MeV0_18``.
+    """
+    return TypeAdapter(MeAny).validate_python(load_json_object_fixture("me.json") | changes)
 
 
 def inbox_summary(**changes: object) -> InboxSummaryOut:
