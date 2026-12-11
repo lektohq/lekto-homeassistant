@@ -21,7 +21,7 @@ dev = [
     "mypy>=2.4.1",
     "prek>=0.5.9",
     # Exactly the pylekto manifest.json ships.
-    "pylekto==0.20.0",
+    "pylekto==0.20.1",
     "pytest-cov>=7.1.0",
     # Exactly the Home Assistant the tests run against, which the image of hassfest in ci.yml checks
     # too; Renovate raises both together. The minimum lives in hacs.json.
