@@ -34,7 +34,7 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from homeassistant.util.json import JsonValueType
-    from pylekto.models import ListedDocument
+    from pylekto.models import ListedDocumentAny
     from pylekto.types import ListedFilter
 
     from .coordinator import LektoConfigEntry, LektoCoordinator
@@ -298,7 +298,7 @@ async def _list_documents(call: ServiceCall) -> ServiceResponse:
 
 
 async def _listed(
-    coordinator: LektoCoordinator, document: ListedDocument, wanted: set[str]
+    coordinator: LektoCoordinator, document: ListedDocumentAny, wanted: set[str]
 ) -> dict[str, JsonValueType]:
     """Return a document's id, title, date and link, and the ``wanted`` fields."""
     listed: dict[str, JsonValueType] = {
