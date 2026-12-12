@@ -39,6 +39,9 @@ COUNTED: Final = frozenset(
         "document.lane_changed",
         "document.confirmed",
         "document.moved",
+        # Into the trash and back out of it (Lekto 0.22.0); deleted is then for good.
+        "document.trashed",
+        "document.restored",
         "document.deleted",
     }
 )

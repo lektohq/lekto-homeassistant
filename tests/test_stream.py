@@ -77,6 +77,8 @@ async def _set_up(hass: HomeAssistant, config_entry: MockConfigEntry) -> list[Ev
         (event("document.confirmed"), 1),
         (event("document.moved"), 1),
         (event("document.deleted"), 1),
+        (event("document.trashed", reason="deleted"), 1),
+        (event("document.restored"), 1),
         (event("document.node_started", node="ocr", run=1), 0),
     ],
     ids=lambda value: value.type if isinstance(value, EventMessage) else None,
