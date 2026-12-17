@@ -23,7 +23,8 @@ talks to Lekto's REST API in the local network through
 - **Sensors** for the household's inbox and documents, updated every 60 seconds and at once
   when Lekto reports a change
 - **Diagnostic sensors** for Lekto itself: health, jobs, search index, classifier
-- **Document event** when a document comes in, is filed or needs a look, for automations
+- **Document event** when a document comes in, is filed, needs a look or one of its dates is
+  reached, for automations
 - **Actions**: upload a file, fetch the mailboxes now, count and list documents
 - **Update entity** that shows when a new release of Lekto is out
 - **Repairs** when the token loses a right that opens entities (`system:read`, the document
@@ -127,7 +128,7 @@ later gets the id of that day's language), so the ids below are the English ones
 
 | Entity | What it does | Needs |
 | --- | --- | --- |
-| **Document** (`event.lekto_document`) | Fires `received`, `filed` or `review_required` with the document's id and, if picked, its fields; unavailable while the connection to Lekto's events is lost | `documents:read`, `admin:documents_all` |
+| **Document** (`event.lekto_document`) | Fires `received`, `filed`, `review_required` or `date_reached` with the document's id and, if picked, its fields; unavailable while the connection to Lekto's events is lost | `documents:read`, `admin:documents_all` |
 | **Lekto** (update) | The version Lekto runs and its newest release; install it where Lekto runs | `system:read` |
 
 ## Actions

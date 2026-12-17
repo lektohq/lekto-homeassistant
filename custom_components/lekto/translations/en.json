@@ -58,6 +58,17 @@
           "contact": {
             "name": "Contact"
           },
+          "date": {
+            "name": "Reached date",
+            "state": {
+              "document_date": "Document date",
+              "resubmission": "Resubmission",
+              "retention": "Retain until"
+            }
+          },
+          "day": {
+            "name": "Day"
+          },
           "document_date": {
             "name": "Date"
           },
@@ -71,7 +82,8 @@
             "state": {
               "received": "Received",
               "filed": "Filed",
-              "review_required": "Review required"
+              "review_required": "Review required",
+              "date_reached": "Date reached"
             }
           },
           "lane": {

@@ -1,4 +1,4 @@
-"""The event entity of the Lekto integration: a document came in, was filed, needs a look.
+"""The event entity of the Lekto integration: what happened to a document, or to its dates.
 
 Why it is built so: .knowledge/architecture/homeassistant-reasons-stream.md.
 """
@@ -37,7 +37,10 @@ EVENT_TYPES: Final = {
     "document.received": "received",
     "document.filed": "filed",
     "document.review_required": "review_required",
+    "document.date_reached": "date_reached",
 }
+# What `document.date_reached` says beyond its document: which date reached which day.
+REACHED: Final = ("date", "day")
 # The lanes a review can name: every lane but green.
 REVIEW_LANES: Final = frozenset(LANES) - {"green"}
 
@@ -89,7 +92,7 @@ class LektoDocumentEvent(LektoEntity, EventEntity):
 
     @callback
     def _handle_event(self, event: EventMessage) -> None:
-        """Take an event of the three kinds the entity shows; any other passes."""
+        """Take an event of the kinds the entity shows; any other passes."""
         event_type = EVENT_TYPES.get(event.type)
         if event_type is None:
             return
@@ -114,6 +117,10 @@ class LektoDocumentEvent(LektoEntity, EventEntity):
                 lane = getattr(event, "lane", None)
                 if lane in REVIEW_LANES:
                     attributes["lane"] = lane
+                for name in REACHED:
+                    value = getattr(event, name, None)
+                    if isinstance(value, str):
+                        attributes[name] = value
                 self._trigger_event(event_type, attributes)
                 self.async_write_ha_state()
         finally:
