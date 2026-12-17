@@ -35,7 +35,7 @@ ENTITY_ID = "event.lekto_document"
 async def test_no_event_yet(
     hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry
 ) -> None:
-    """Before any event the entity offers the three kinds and has no state."""
+    """Before any event the entity offers its four kinds and has no state."""
     lekto.events.listen.side_effect = streams([])
 
     await setup_integration(hass, config_entry)
@@ -43,7 +43,12 @@ async def test_no_event_yet(
     state = hass.states.get(ENTITY_ID)
     assert state is not None
     assert state.state == STATE_UNKNOWN
-    assert state.attributes["event_types"] == ["received", "filed", "review_required"]
+    assert state.attributes["event_types"] == [
+        "received",
+        "filed",
+        "review_required",
+        "date_reached",
+    ]
     assert await hass.config_entries.async_unload(config_entry.entry_id)
 
 
@@ -65,6 +70,24 @@ async def test_no_event_yet(
         ),
         (event("document.filed", lane="green"), ("filed", {"document_id": DOCUMENT_ID})),
         (event("document.received", document_id=None), ("received", {})),
+        (
+            event("document.date_reached", date="resubmission", day="2026-12-17"),
+            (
+                "date_reached",
+                {"document_id": DOCUMENT_ID, "date": "resubmission", "day": "2026-12-17"},
+            ),
+        ),
+        (
+            event("document.date_reached", date="field.cancellable_by.end", day="2026-12-16"),
+            (
+                "date_reached",
+                {
+                    "document_id": DOCUMENT_ID,
+                    "date": "field.cancellable_by.end",
+                    "day": "2026-12-16",
+                },
+            ),
+        ),
     ],
 )
 async def test_event(
@@ -74,7 +97,7 @@ async def test_event(
     message: EventMessage,
     expected: tuple[str, dict[str, str]],
 ) -> None:
-    """Each kind triggers with the document's id, and the lane of a review: yellow or red."""
+    """Each kind triggers with the document's id, a review's lane and a reached date's day."""
     lekto.events.listen.side_effect = streams([message])
 
     await setup_integration(hass, config_entry)
@@ -84,7 +107,7 @@ async def test_event(
     assert state.state != STATE_UNKNOWN
     event_type, attributes = expected
     assert state.attributes["event_type"] == event_type
-    for name in ("document_id", "lane"):
+    for name in ("document_id", "lane", "date", "day"):
         assert state.attributes.get(name) == attributes.get(name)
     assert await hass.config_entries.async_unload(config_entry.entry_id)
 
