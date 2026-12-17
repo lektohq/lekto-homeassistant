@@ -52,6 +52,36 @@ automation:
             New in Lekto: {{ state_attr('event.lekto_document', 'title') or 'a document' }}.
 ```
 
+## Be reminded on the day
+
+The [document event](events.md#dates) fires `date_reached` when a date of a document reaches its
+day: its resubmission, the day it is kept until, or a date field such as the day a contract can
+be cancelled. With the field `title` picked in the options:
+
+```yaml
+automation:
+  - alias: Lekto resubmission due
+    triggers:
+      - trigger: state
+        entity_id: event.lekto_document
+        # After a restart or a lost connection the last event is back; it is no new one.
+        not_from: unavailable
+    conditions:
+      - condition: state
+        entity_id: event.lekto_document
+        attribute: event_type
+        state: date_reached
+      - condition: state
+        entity_id: event.lekto_document
+        attribute: date
+        state: resubmission
+    actions:
+      - action: notify.notify
+        data:
+          message: >-
+            Look at again today: {{ state_attr('event.lekto_document', 'title') or 'a document' }}.
+```
+
 ## Send a scan to Lekto
 
 A scanner that saves into Home Assistant's media folder `scans` can hand a file to Lekto with the

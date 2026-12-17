@@ -18,7 +18,7 @@ each, with a token each.
 | Sensors: the inbox's numbers, its worst lane, all documents | [Sensors](sensors.md) | the required rights |
 | Diagnostic sensors: health, jobs, search index, classifier | [Sensors](sensors.md#diagnostic-sensors) | `system:read` (health: none) |
 | Update entity: the newest release of Lekto | [Sensors](sensors.md#update) | `system:read` |
-| Document event: received, filed, review required, with chosen fields | [Document event](events.md) | `documents:read`, `admin:documents_all` |
+| Document event: received, filed, review required, date reached, with chosen fields | [Document event](events.md) | `documents:read`, `admin:documents_all` |
 | Actions: upload, fetch the mailboxes, count, list documents | [Actions](actions.md) | each its own |
 | Repairs: a right gone, a Lekto too old | [Setup](setup.md#a-right-gone) | |
 | Diagnostics for a problem report | [Diagnostics](diagnostics.md) | |
