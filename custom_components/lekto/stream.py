@@ -43,6 +43,9 @@ COUNTED: Final = frozenset(
         "document.trashed",
         "document.restored",
         "document.deleted",
+        # Hidden and shown again (Lekto 0.23.0): a hidden document counts nowhere.
+        "document.hidden",
+        "document.unhidden",
     }
 )
 
