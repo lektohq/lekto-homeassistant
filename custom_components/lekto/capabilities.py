@@ -30,10 +30,13 @@ RIGHTS: Final[dict[Capability, frozenset[str]]] = {
     Capability.NAMES: frozenset({"master_data:read"}),
     Capability.SPACES: frozenset({"spaces:read", "admin:documents_all"}),
     Capability.UPLOAD: frozenset({"documents:upload"}),
-    Capability.MAIL: frozenset({"system:read", "system:write", "admin:mailboxes"}),
+    Capability.MAIL: frozenset({"system:read", "system:write", "manage:intake"}),
     # The rights of the events, as a capability of its own.
     Capability.DOCUMENTS: frozenset({"documents:read", "admin:documents_all"}),
 }
+
+# Rights that had another name, with the one an older Lekto gives them; either counts.
+FORMER_NAMES: Final[dict[str, str]] = {"manage:intake": "admin:mailboxes"}
 
 # The entities each capability brings; the repair removes them from the entity registry.
 # A capability without entities raises no repair.
@@ -53,8 +56,13 @@ ENTITY_KEYS: Final[dict[Capability, frozenset[str]]] = {
 
 
 def rights_text(rights: Iterable[str]) -> str:
-    """Write ``rights`` as a message names them, sorted."""
-    return ", ".join(sorted(rights))
+    """Write ``rights`` as a message names them, sorted; a renamed one by both names."""
+    return ", ".join(
+        sorted(
+            f"{FORMER_NAMES[right]} / {right}" if right in FORMER_NAMES else right
+            for right in rights
+        )
+    )
 
 
 def missing_rights(rights: Iterable[str]) -> list[str]:
@@ -65,4 +73,5 @@ def missing_rights(rights: Iterable[str]) -> list[str]:
 def capabilities(rights: Iterable[str]) -> frozenset[Capability]:
     """Return the capabilities ``rights`` give."""
     given = set(rights)
+    given |= {right for right, former in FORMER_NAMES.items() if former in given}
     return frozenset(capability for capability, needs in RIGHTS.items() if needs <= given)

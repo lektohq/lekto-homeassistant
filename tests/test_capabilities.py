@@ -17,7 +17,7 @@ from pytest_homeassistant.components.repairs import (
     start_repair_fix_flow,
 )
 
-from custom_components.lekto.capabilities import ENTITY_KEYS, RIGHTS, Capability
+from custom_components.lekto.capabilities import ENTITY_KEYS, RIGHTS, Capability, capabilities
 from custom_components.lekto.const import CONF_CAPABILITIES, DOMAIN
 from custom_components.lekto.repairs import async_create_fix_flow
 from custom_components.lekto.sensor import SENSORS
@@ -321,9 +321,22 @@ def test_rights() -> None:
         Capability.NAMES: {"master_data:read"},
         Capability.SPACES: {"spaces:read", "admin:documents_all"},
         Capability.UPLOAD: {"documents:upload"},
-        Capability.MAIL: {"system:read", "system:write", "admin:mailboxes"},
+        Capability.MAIL: {"system:read", "system:write", "manage:intake"},
         Capability.DOCUMENTS: {"documents:read", "admin:documents_all"},
     } == RIGHTS
+
+
+@pytest.mark.parametrize("right", ["admin:mailboxes", "manage:intake"])
+def test_mail_by_either_name(right: str) -> None:
+    """The right over the mailboxes counts by its name and by the one an older Lekto gives it."""
+    assert Capability.MAIL in capabilities(["system:read", "system:write", right])
+
+
+def test_renamed_right_changes_nothing() -> None:
+    """A Lekto updated to the new name leaves the capabilities as they are: no reload."""
+    renamed = ["manage:intake" if right == "admin:mailboxes" else right for right in FULL]
+    assert renamed != FULL
+    assert capabilities(renamed) == capabilities(FULL) == frozenset(Capability)
 
 
 @pytest.mark.parametrize(

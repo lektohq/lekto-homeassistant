@@ -38,8 +38,9 @@ Has Lekto fetch its mailboxes now instead of at their next interval.
 | `config_entry_id` | yes | The Lekto instance |
 | `mailbox` | no | The name of one mailbox, active or not; every active mailbox if empty. A name two mailboxes share is refused |
 
-Needs `system:read`, `system:write` and `admin:mailboxes`. The response lists the mailboxes asked
-to fetch (`mailboxes`); Lekto fetches them in the background.
+Needs `system:read`, `system:write` and `manage:intake` or `admin:mailboxes`: the same right, whose
+name depends on the version of Lekto. The response lists the mailboxes asked to fetch
+(`mailboxes`); Lekto fetches them in the background.
 
 ## Filters
 

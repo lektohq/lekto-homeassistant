@@ -76,7 +76,7 @@ offers what they allow:
 | `master_data:read` | **Master data › Read** (**Stammdaten › Lesen**) | names of contacts, document types and tags in the event and the actions |
 | `spaces:read` (with `admin:documents_all`) | **Spaces › Read** (**Spaces › Lesen**), with **Admin rights › Reach every space** (**Admin-Rechte › Alle Spaces erreichen**) | names of spaces in the event and the actions |
 | `documents:upload` | **Documents › Upload** (**Dokumente › Hochladen**) | the action that uploads a file |
-| `system:read`, `system:write` and `admin:mailboxes` | **System › Read** and **Change** (**System › Lesen** and **Ändern**), and **Admin rights › List and fetch mailboxes** (**Admin-Rechte › Postfächer auflisten und abrufen**) | the action that fetches the mailboxes |
+| `system:read`, `system:write` and `manage:intake` or `admin:mailboxes`, whichever Lekto offers | **System › Read** and **Change** (**System › Lesen** and **Ändern**), and **Rights of roles › Intake** (**Rechte aus Rollen › Eingang**) or **Admin rights › List and fetch mailboxes** (**Admin-Rechte › Postfächer auflisten und abrufen**) | the action that fetches the mailboxes |
 
 ### 2. Add the integration
 
@@ -136,7 +136,7 @@ later gets the id of that day's language), so the ids below are the English ones
 | Action | What it does | Needs |
 | --- | --- | --- |
 | `lekto.upload` | Uploads a file from Home Assistant's media to Lekto | `documents:upload` |
-| `lekto.fetch_mail` | Has Lekto fetch its mailboxes now | `system:read`, `system:write`, `admin:mailboxes` |
+| `lekto.fetch_mail` | Has Lekto fetch its mailboxes now | `system:read`, `system:write`, `manage:intake` or `admin:mailboxes` |
 | `lekto.count` | Counts the documents that match filters (inbox, lane, contact, type, tag, space, dates) | the required rights |
 | `lekto.list_documents` | Lists the newest documents that match the same filters | `documents:read`, `admin:documents_all` |
 
