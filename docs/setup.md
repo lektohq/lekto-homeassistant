@@ -28,7 +28,7 @@ reads the token's rights when it sets up and offers what they allow.
 `documents:read` includes `documents:count`. The admin rights count only while the token's user
 is an admin. Lekto shows the token only once; copy it. After a change of the token's rights in
 Lekto, reload the entry: the integration reads them when it sets up.
-[Lekto's documentation of API tokens](https://github.com/lektohq/lekto/blob/main/docs/api-tokens.md)
+[Lekto's documentation of API tokens](https://docs.lekto.dev/connect/api-tokens/)
 suggests rights for Home Assistant; that list lacks `admin:documents_all`, which the events need.
 
 ## Adding the integration
