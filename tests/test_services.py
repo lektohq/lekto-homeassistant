@@ -306,18 +306,19 @@ async def test_upload_space_unreachable(
 @pytest.mark.parametrize(
     "case",
     [
-        ("upload", "documents:upload", {"file": FILE}),
-        ("fetch_mail", "admin:mailboxes", {}),
+        ("upload", "documents:upload", "documents:upload", {"file": FILE}),
+        # By both names: which one Lekto offers depends on its version.
+        ("fetch_mail", "admin:mailboxes", "admin:mailboxes / manage:intake", {}),
     ],
 )
 async def test_lacks_rights(
     hass: HomeAssistant,
     lekto: MagicMock,
     config_entry: MockConfigEntry,
-    case: tuple[str, str, dict[str, Any]],
+    case: tuple[str, str, str, dict[str, Any]],
 ) -> None:
     """An action whose rights the token lacks names them."""
-    action, right, data = case
+    action, right, named, data = case
     lekto.connect.return_value = me(rights=[r for r in me().rights if r != right])
     assert await setup_integration(hass, config_entry)
 
@@ -326,7 +327,18 @@ async def test_lacks_rights(
 
     assert raised.value.translation_key == "action_lacks_rights"
     assert raised.value.translation_placeholders is not None
-    assert right in raised.value.translation_placeholders["rights"].split(", ")
+    assert named in raised.value.translation_placeholders["rights"].split(", ")
+
+
+async def test_fetch_mail_by_the_new_name(
+    hass: HomeAssistant, lekto: MagicMock, config_entry: MockConfigEntry
+) -> None:
+    """A Lekto that calls the right over the mailboxes `manage:intake` fetches them too."""
+    rights = ["manage:intake" if right == "admin:mailboxes" else right for right in me().rights]
+    lekto.connect.return_value = me(rights=rights)
+    assert await setup_integration(hass, config_entry)
+
+    assert await _call(hass, config_entry, "fetch_mail") == {"mailboxes": ["Family"]}
 
 
 async def test_fetch_mail(hass: HomeAssistant, lekto: MagicMock, loaded: MockConfigEntry) -> None:

@@ -23,7 +23,7 @@ reads the token's rights when it sets up and offers what they allow.
 | `master_data:read` | **Master data › Read** (**Stammdaten › Lesen**) | the names of contacts, document types and tags: in the document event's fields, and the actions' filters and listed fields |
 | `spaces:read` (with `admin:documents_all`) | **Spaces › Read** (**Spaces › Lesen**), with **Admin rights › Reach every space** (**Admin-Rechte › Alle Spaces erreichen**) | the names of spaces: in the document event's fields, the space of an upload, and the actions' filters and listed fields |
 | `documents:upload` | **Documents › Upload** (**Dokumente › Hochladen**) | the action that uploads a file ([actions](actions.md)) |
-| `system:read`, `system:write` and `admin:mailboxes` | **System › Read** and **Change** (**System › Lesen** and **Ändern**), and **Admin rights › List and fetch mailboxes** (**Admin-Rechte › Postfächer auflisten und abrufen**) | the action that fetches the mailboxes now |
+| `system:read`, `system:write` and `manage:intake` or `admin:mailboxes`, whichever Lekto offers | **System › Read** and **Change** (**System › Lesen** and **Ändern**), and **Rights of roles › Intake** (**Rechte aus Rollen › Eingang**) or **Admin rights › List and fetch mailboxes** (**Admin-Rechte › Postfächer auflisten und abrufen**) | the action that fetches the mailboxes now |
 
 `documents:read` includes `documents:count`. The admin rights count only while the token's user
 is an admin. Lekto shows the token only once; copy it. After a change of the token's rights in
